@@ -1,0 +1,31 @@
+# Temporary files
+*~
+*.tmp
+*.log
+*.swp
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local configuration
+/config/local/
+.zed/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Build artifacts
+/build/
+/dist/
+/coverage/
+
+# Operating system files
+.DS_Store
+Thumbs.db

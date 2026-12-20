@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><title>Projivator application icon</title><defs>
+<linearGradient id="top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#9858FF" /><stop offset=".65" stop-color="#7928FF" /><stop offset="1" stop-color="#3158DB" /></linearGradient>
+<linearGradient id="right" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#009DFF" /><stop offset="1" stop-color="#00C9C4" /></linearGradient>
+<linearGradient id="bottom" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#7928FF" /><stop offset=".55" stop-color="#7955F5" /><stop offset="1" stop-color="#009DFF" /></linearGradient>
+<linearGradient id="blue" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0076E8" /><stop offset="1" stop-color="#00B9FF" /></linearGradient>
+</defs>
+<rect x="8" y="8" width="496" height="496" rx="96" fill="#1C1F26" /><g id="symbol" transform="translate(52 60) scale(.64) translate(-481 -102)">
+<path id="top-ribbon" fill="url(#top)" d="M512 102H806Q870 102 923 158L969 205H894V173Q861 173 829 198L780 213H619Z" />
+<path id="blue-ribbon" fill="url(#blue)" d="M619 229H788L721 268Q681 272 664 312L584 423L481 538V362Z" />
+<path id="outer-arrow" fill="url(#right)" d="M806 102H930Q963 102 986 125L1093 236Q1117 260 1117 292V349Q1117 380 1094 404L987 515Q963 541 930 541H798L874 477H899L1069 315L923 158Q870 102 806 102Z" />
+<path id="lower-ribbon" fill="url(#bottom)" d="M481 564L580 459H900L876 496Q848 541 798 541H676L481 714Z" />
+<path id="inner-arrow" fill="#68E8F5" d="M944 220L1042 315L895 460L984 326Q990 314 978 314H944Z" />
+<g id="connections" stroke="#F5F7FA" stroke-width="12" fill="none"><path d="M583 442Q621 338 720 270L837 212" /></g>
+<g id="nodes" fill="#F5F7FA" stroke="#1C1F26" stroke-width="12"><circle cx="583" cy="442" r="28" /><circle cx="837" cy="212" r="28" /></g>
+<g id="folder" stroke="#F5F7FA" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#102D48" d="M690 405V296Q690 277 709 277H766Q776 277 784 287L792 297H884Q902 297 902 315V406Z" />
+<path fill="#1C1F26" d="M690 405L702 341Q705 324 723 324H886Q905 324 902 342L889 411Q886 428 868 428H706Q686 428 690 405Z" />
+<path fill="none" stroke-width="8" d="M769 360L744 377L769 394M807 350L787 404M824 360L849 377L824 394" />
+</g></g>
+</svg>
