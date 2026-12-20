@@ -1,0 +1,315 @@
+#!/bin/bash
+
+readonly APP_NAME='Projivator'
+readonly APP_DESCRIPTION='Development Workspace Manager'
+readonly APP_SLOGAN='Navigate your development workspace.'
+
+projects=()
+banner=()
+width=0
+color_mode=plain
+brand='' heading='' number='' name_color='' muted='' prompt='' error='' reset=''
+
+detect_terminal_width() {
+    local size candidate=${COLUMNS:-}
+    # FD 3 is the output terminal, even when input is piped.
+    if size=$(stty size 2>/dev/null <&3) &&
+        [[ $size =~ ^[0-9]+[[:space:]]([1-9][0-9]{0,4})$ ]]; then
+        candidate=${BASH_REMATCH[1]}
+    fi
+    if [[ $candidate =~ ^[1-9][0-9]{0,4}$ ]]; then
+        width=$candidate
+    fi
+}
+
+supports_unicode() {
+    local locale=${LC_ALL:-${LC_CTYPE:-${LANG:-}}}
+    case ${locale,,} in
+        *.utf8 | *.utf-8 | *.utf8@* | *.utf-8@*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+setup_colors() {
+    [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]] || return 0
+    # V001 foreground colors from assets/branding/color-palette.json.
+    case ${COLORTERM:-} in
+        truecolor | 24bit) color_mode=rgb ;;
+        *)
+            case $TERM in
+                *-direct) color_mode=rgb ;;
+                *-256color) color_mode=indexed ;;
+                xterm | screen | tmux | linux | ansi | rxvt) color_mode=basic ;;
+                *) return 0 ;;
+            esac
+            ;;
+    esac
+    case $color_mode in
+        rgb)
+            brand=$'\e[38;2;0;157;255m'
+            heading=$'\e[38;2;0;217;245m'
+            number=$'\e[38;2;0;201;196m'
+            muted=$'\e[38;2;169;175;188m'
+            ;;
+        indexed)
+            brand=$'\e[38;5;39m'
+            heading=$'\e[38;5;45m'
+            number=$'\e[38;5;44m'
+            muted=$'\e[38;5;145m'
+            ;;
+        basic)
+            brand=$'\e[34m'
+            heading=$'\e[36m'
+            number=$heading
+            ;;
+    esac
+    prompt=$number
+    [[ -t 2 ]] && error=$'\e[1m'
+    reset=$'\e[0m'
+}
+
+valid_banner_row() {
+    local row=$1 index=$2 i code sum=0
+    local -a widths=(78 79 79 79 79 79)
+    local -a checks=(233814092 759466452 465993946 1234823384 303020812 890166500)
+    [[ ${#row} == "${widths[index]}" && $row != *[!' █║═╝╗╔╚']* ]] || return 1
+    # Detect accidental glyph changes within the V001 alphabet. This
+    # rolling checksum is a layout check, not an authenticity guarantee.
+    for ((i = 0; i < ${#row}; i++)); do
+        printf -v code '%d' "'${row:i:1}"
+        sum=$(((31 * sum + code) % 2147483647))
+    done
+    [[ $sum == "${checks[index]}" ]]
+}
+
+load_terminal_banner() {
+    local assets_dir=$1/assets file data line
+    local LC_ALL=C
+    file=$assets_dir/branding/terminal-banner.txt
+    [[ ! -L $assets_dir && ! -L $assets_dir/branding && ! -L $file &&
+        -f $file && -r $file ]] || return 1
+
+    # V001 is 1211 bytes including the final LF. A successful read
+    # means a NUL delimiter or the byte limit was reached before EOF.
+    if IFS= read -r -d '' -n 1212 data 2>/dev/null <"$file"; then
+        return 1
+    fi
+    [[ ${#data} == 1211 && $data == *$'\n' ]] || return 1
+    LC_ALL=C.UTF-8
+    while [[ -n $data ]]; do
+        line=${data%%$'\n'*}
+        data=${data#*$'\n'}
+        valid_banner_row "$line" "${#banner[@]}" || return 1
+        banner+=("$line")
+    done
+    [[ ${#banner[@]} == 6 ]]
+}
+
+render_full_banner() {
+    local LC_ALL=C.UTF-8
+    local line x last offset r g b
+    local -a indices=(99 63 69 33 39 38 44 44 44)
+    for line in "${banner[@]}"; do
+        last=$((${#line} - 1))
+        printf '  '
+        for ((x = 0; x <= last; x++)); do
+            case $color_mode in
+                rgb)
+                    # Interpolate violet -> blue -> turquoise across each row.
+                    if ((x <= 39)); then
+                        r=$((121 - 121 * x / 39))
+                        g=$((40 + 117 * x / 39))
+                        b=255
+                    else
+                        offset=$((x - 39))
+                        r=0
+                        g=$((157 + 44 * offset / (last - 39)))
+                        b=$((255 - 59 * offset / (last - 39)))
+                    fi
+                    printf '\e[38;2;%d;%d;%dm' "$r" "$g" "$b"
+                    ;;
+                indexed) printf '\e[38;5;%dm' "${indices[x * 9 / (last + 1)]}" ;;
+                basic)
+                    case $((x * 3 / (last + 1))) in
+                        0) printf '\e[35m' ;;
+                        1) printf '\e[34m' ;;
+                        2) printf '\e[36m' ;;
+                    esac
+                    ;;
+            esac
+            printf '%s' "${line:x:1}"
+        done
+        printf '%s\n' "$reset"
+    done
+}
+
+render_banner() {
+    local root=$1 release="   v$2" description=$APP_DESCRIPTION
+    printf '\n'
+    if [[ ! -t 1 ]]; then
+        printf '  %s%s\n\n' "$APP_NAME" "$release"
+        return
+    fi
+    if [[ ${TERM:-dumb} != dumb ]]; then
+        detect_terminal_width 3>&1
+    fi
+    if ((width < 45)); then
+        printf '%s%s%s\n\n' "$brand" "$APP_NAME" "$reset"
+        return
+    fi
+    if ((width >= 90)) && supports_unicode && load_terminal_banner "$root"; then
+        render_full_banner
+        [[ $color_mode == rgb ]] && description=$'\e[38;2;245;247;250m'$APP_DESCRIPTION
+        ((2 + ${#APP_DESCRIPTION} + ${#release} <= width)) || release=''
+        printf '  %s%s%s%s%s\n' "$description" "$reset" "$muted" "$release" "$reset"
+    else
+        ((2 + ${#APP_NAME} + ${#release} <= width)) || release=''
+        printf '  %s%s%s%s%s%s\n  %s\n' "$brand" "$APP_NAME" "$reset" "$muted" "$release" "$reset" "$description"
+    fi
+    printf '  %s%s%s\n\n' "$muted" "$APP_SLOGAN" "$reset"
+}
+
+print_error() {
+    if [[ -n $error ]]; then
+        printf '%s%s%s\n' "$error" "$1" "$reset" >&2
+    else
+        printf '%s\n' "$1" >&2
+    fi
+}
+
+# HOME is the trust boundary. Check ancestors before inspecting their children.
+safe_root() {
+    local root=$1
+    [[ ! -L $HOME/DevStudio ]] || return 1
+    if [[ $root != "$HOME/DevStudio/Playground" ]]; then
+        [[ ! -L $HOME/DevStudio/Projects ]] || return 1
+    fi
+    [[ ! -L $root ]]
+}
+
+show_category() {
+    local root=$1 path label message=''
+    local start=${#projects[@]}
+    printf '\n  %s%s%s\n' "$heading" "${root##*/}" "$reset"
+    if ! safe_root "$root"; then
+        message='Symbolic link in directory path. Skipped.'
+    elif [[ ! -d $root ]]; then
+        message='Directory not found.'
+    elif [[ ! -r $root || ! -x $root ]]; then
+        message='Directory is not accessible.'
+    else
+        for path in "$root"/*; do
+            [[ ! -L $path && -d $path ]] || continue
+            projects+=("$path")
+            label=${path##*/}
+            # Escape nonprinting bytes only for display. Keep the original argument.
+            if [[ $label == *[![:print:]]* ]]; then
+                printf -v label '%q' "$label"
+            fi
+            printf '  %s%3d%s   %s%s%s\n' "$number" "${#projects[@]}" "$reset" "$name_color" "$label" "$reset"
+        done
+        ((start == ${#projects[@]})) && message='No projects found.'
+    fi
+    if [[ -n $message ]]; then
+        printf '        %s%s%s\n' "$muted" "$message" "$reset"
+    fi
+}
+
+open_project() {
+    local path=$1 zed_bin
+    if ! zed_bin=$(type -P zed); then
+        print_error 'Zed not found. Make sure zed is on PATH.'
+        return 127
+    fi
+    if ! safe_root "${path%/*}" || [[ -L $path || ! -d $path || ! -x $path || ! -r $path ]]; then
+        print_error 'Project is no longer available or safe to open.'
+        return 1
+    fi
+    if ! "$zed_bin" --new "$path"; then
+        print_error 'Failed to launch Zed.'
+        return 1
+    fi
+}
+
+read_selection() {
+    local choice max=${#projects[@]}
+    trap 'printf "\n"; exit 130' INT
+    while true; do
+        printf '\n  %sSelect a project [0-%d] > %s' "$prompt" "$max" "$reset"
+        if ! IFS= read -r choice; then
+            printf '\n'
+            return 0
+        fi
+        [[ $choice == 0 ]] && return 0
+        # Bound the digit count before using Bash arithmetic.
+        if [[ ${#choice} -le ${#max} && $choice =~ ^[1-9][0-9]*$ ]] && ((choice <= max)); then
+            open_project "${projects[choice - 1]}"
+            return $?
+        fi
+        print_error "Invalid selection. Enter a number between 0 and $max."
+    done
+}
+
+is_valid_semver() {
+    local LC_ALL=C
+    local numeric='(0|[1-9][0-9]*)'
+    local prerelease build pattern
+
+    # Numeric prerelease identifiers must not have leading zeros.
+    prerelease="($numeric|[0-9]*[A-Za-z-][A-Za-z0-9-]*)"
+    # Build identifiers may contain leading zeros.
+    build='[A-Za-z0-9-]+'
+
+    pattern="^${numeric}[.]${numeric}[.]$numeric"
+    pattern+="(-$prerelease([.]$prerelease)*)?"
+    pattern+="([+]$build([.]$build)*)?$"
+    [[ $1 =~ $pattern ]]
+}
+
+main() {
+    local script version
+    local usage='Usage: projivator [--help | --version]'
+    if (($# > 1)) || [[ $# == 1 && $1 != --help && $1 != --version ]]; then
+        printf '%s\n' "$usage" >&2
+        return 2
+    fi
+    if [[ ${1:-} == --help ]]; then
+        printf '%s\n' "$APP_NAME" "$APP_DESCRIPTION" '' "$APP_SLOGAN" '' "$usage" '' \
+            'Select a project to open in a new Zed window.' \
+            'Enter 0 to exit. Set NO_COLOR=1 to disable colors.' \
+            '  --help     Show this help' '  --version  Print the application version'
+        return 0
+    fi
+    script=$(readlink -f -- "${BASH_SOURCE[0]}") || return 1
+    if ! IFS= read -r version <"${script%/*}/../VERSION" ||
+        ! is_valid_semver "$version"; then
+        print_error 'Missing or invalid VERSION file.'
+        return 1
+    fi
+    if [[ ${1:-} == --version ]]; then
+        printf '%s\n' "$version"
+        return 0
+    fi
+    if [[ $HOME != /* ]]; then
+        print_error 'HOME must be an absolute path.'
+        return 1
+    fi
+
+    setup_colors
+    render_menu "${script%/*}/.." "$version"
+    read_selection
+}
+
+render_menu() {
+    render_banner "$1" "$2"
+    local LC_ALL='' LC_COLLATE=C LC_CTYPE=C.UTF-8
+    local GLOBIGNORE='' GLOBSORT=name
+    shopt -u dotglob failglob nocaseglob
+    shopt -s nullglob
+    show_category "$HOME/DevStudio/Projects/OpenSource"
+    show_category "$HOME/DevStudio/Projects/Private"
+    show_category "$HOME/DevStudio/Playground"
+    printf '\n  %s0%s   Exit\n' "$number" "$reset"
+}
+
+main "$@"

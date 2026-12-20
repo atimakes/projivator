@@ -12,11 +12,41 @@ All notable changes to Projivator will be documented here.
 - Initial project documentation.
 - Central development version file.
 - Git ignore rules.
+- Imported Atillium Dev Launcher v0.1.0 and its automated tests.
+- Added isolated tests for valid and invalid Semantic Versioning 2.0.0
+  strings, version file errors and safe handling of untrusted input.
+- Responsive Projivator V001 terminal branding with a horizontal
+  violet-to-blue-to-turquoise gradient, compact and narrow headers,
+  and an ASCII fallback for missing or invalid banners.
+- Terminal capability detection for True Color, indexed and basic ANSI
+  output, with isolated rendering and asset validation tests.
+
+### Changed
+
+- The launcher version test now reads the expected value from `VERSION`.
+- Renamed `bin/dev` to `bin/projivator` and `tests/test-dev.sh` to
+  `tests/test-projivator.sh`. No compatibility alias is installed.
+- Updated the help text and menu identity to Projivator. Long versions
+  remain complete in redirected output and with `--version`.
+
+### Fixed
+
+- The launcher accepts prerelease identifiers and build metadata.
+- Version validation rejects leading zeros in major, minor, patch and
+  numeric prerelease identifiers.
+
+### Technical debt
+
+- Review tests that check only an exit code or the absence of output.
+  An early startup failure can mimic an editor failure or make checks
+  for hidden project names and terminal escapes pass on empty output.
+- Review early termination in terminal and menu tests. With `set -e`,
+  a failed terminal command can stop the suite. A menu prompt timeout
+  also exits before later checks and the final summary.
 
 ### Planned
 
-- Import the existing development launcher.
 - Define application architecture.
 - Implement configurable project discovery.
 - Implement editor and IDE detection.
-- Develop the interactive terminal interface.
+- Separate the CLI, TUI and GUI interfaces.
