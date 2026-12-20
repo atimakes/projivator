@@ -1,3 +1,12 @@
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+compile_error!("VERSION descriptor flags require Linux x86_64");
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+mod version;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub use version::version;
+
 pub fn prototype_message() -> &'static str {
     "Projivator native development prototype"
 }
