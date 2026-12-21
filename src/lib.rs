@@ -2,6 +2,15 @@
 compile_error!("VERSION descriptor flags require Linux x86_64");
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub mod domain;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub mod linux_fs;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub mod discovery;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod version;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
