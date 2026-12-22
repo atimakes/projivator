@@ -14,6 +14,9 @@ pub mod discovery;
 pub mod presentation;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub mod editor;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod version;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]

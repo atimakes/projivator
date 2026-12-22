@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 const SYS_OPENAT2: c_long = 437;
 const O_PATH: u64 = 0o10000000;
 const O_DIRECTORY: u64 = 0o200000;
+const O_NOFOLLOW: u64 = 0o400000;
 const O_CLOEXEC: u64 = 0o2000000;
 const RESOLVE_NO_XDEV: u64 = 0x01;
 const RESOLVE_NO_MAGICLINKS: u64 = 0x02;
@@ -46,7 +47,7 @@ fn unsupported(message: &'static str) -> io::Error {
 }
 
 /// The sole raw system-call boundary. No weaker fallback is provided.
-fn open_directory(anchor: &File, relative: &OsStr) -> io::Result<OpenedDirectory> {
+fn open_path(anchor: &File, relative: &OsStr, flags: u64) -> io::Result<File> {
     if relative.is_empty() || relative.as_bytes().starts_with(b"/") {
         return Err(invalid_input("Expected a relative directory path"));
     }
@@ -54,7 +55,7 @@ fn open_directory(anchor: &File, relative: &OsStr) -> io::Result<OpenedDirectory
     let path = CString::new(relative.as_bytes())
         .map_err(|_| invalid_input("Directory path contains NUL"))?;
     let how = OpenHow {
-        flags: O_PATH | O_DIRECTORY | O_CLOEXEC,
+        flags: O_PATH | O_CLOEXEC | flags,
         mode: 0,
         resolve: RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV,
     };
@@ -82,8 +83,12 @@ fn open_directory(anchor: &File, relative: &OsStr) -> io::Result<OpenedDirectory
     // SAFETY: a successful openat2 returns a new, owned descriptor.
     // Ownership is transferred exactly once to OwnedFd, then to File.
     let owned = unsafe { OwnedFd::from_raw_fd(fd) };
+    Ok(File::from(owned))
+}
+
+fn open_directory(anchor: &File, relative: &OsStr) -> io::Result<OpenedDirectory> {
     Ok(OpenedDirectory {
-        file: File::from(owned),
+        file: open_path(anchor, relative, O_DIRECTORY)?,
     })
 }
 
@@ -101,6 +106,30 @@ pub struct OpenedDirectory {
 }
 
 impl OpenedDirectory {
+    pub(crate) fn metadata(&self) -> io::Result<std::fs::Metadata> {
+        self.file.metadata()
+    }
+
+    pub(crate) fn child_directory(&self, name: &str) -> io::Result<Self> {
+        open_directory(&self.file, OsStr::new(name))
+    }
+
+    // Only the fixed editor entry is exposed. Final symlinks are pinned
+    // without following them so the adapter can inspect an allowed alias.
+    pub(crate) fn editor_entry(&self) -> io::Result<File> {
+        open_path(&self.file, OsStr::new("zed"), O_NOFOLLOW)
+    }
+
+    pub(crate) fn check_access(&self) -> io::Result<()> {
+        let checked = open_directory(&self.file, OsStr::new("."))?;
+        if checked.identity()? != self.identity()? {
+            return Err(io::Error::other("Pinned directory identity changed"));
+        }
+        let stream = std::fs::read_dir(format!("/proc/self/fd/{}", self.file.as_raw_fd()))?;
+        drop(stream);
+        Ok(())
+    }
+
     pub fn identity(&self) -> io::Result<DirectoryIdentity> {
         let metadata = self.file.metadata()?;
         Ok(DirectoryIdentity {
@@ -196,6 +225,10 @@ impl HomeAnchor {
             home: home.to_path_buf(),
             directory,
         })
+    }
+
+    pub(crate) fn directory(&self) -> &OpenedDirectory {
+        &self.directory
     }
 
     /// Only the three approved initial workspace roots are accepted.

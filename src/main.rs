@@ -92,14 +92,15 @@ fn run_menu() -> io::Result<ExitCode> {
                     ),
                 )?;
             }
-            Choice::Project(_selected) => {
-                // M5 deliberately has no editor adapter or path authorization.
-                // The selected observation remains bound to this snapshot.
-                diagnostic(
-                    Some(p),
-                    "Editor launching is not available in this development milestone.",
-                )?;
-                return Ok(ExitCode::FAILURE);
+            Choice::Project(selected) => {
+                let path = env::var_os("PATH").unwrap_or_default();
+                return match projivator::editor::launch_zed(&home, selected, &path) {
+                    Ok(()) => Ok(ExitCode::SUCCESS),
+                    Err(error) => {
+                        diagnostic(Some(p), error.message())?;
+                        Ok(ExitCode::from(error.exit_code()))
+                    }
+                };
             }
         }
     }

@@ -75,3 +75,13 @@ V001 rendering. M5-E adds native no-argument integration; M5-F supplies
 bounded isolated executable and PTY tests. A successful local test run is
 required before transferring the changes. Editor integration, historical
 Bash differential regression and publication remain later milestones.
+
+
+## M6 reference extension
+
+The earlier M5-only launch restrictions above describe the historical
+increment. The current nonzero selection calls the controlled Zed reference
+adapter (see EDITOR-VALIDATION.md). The menu and snapshot remain unchanged.
+A missing eligible editor returns 127, successful launcher exit returns 0,
+and validation or launch failure returns 1. Real Zed compatibility and the
+full Bash differential regression are separate acceptance steps.

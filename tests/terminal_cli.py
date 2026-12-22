@@ -17,7 +17,7 @@ import termios
 import time
 
 PROMPT = b"Select a project [0-"
-DISABLED = b"Editor launching is not available in this development milestone.\n"
+MISSING_EDITOR = b"Zed not found. Make sure a supported Zed installation is on PATH.\n"
 VERSION_ERROR = b"Missing or invalid VERSION file.\n"
 CAP = 512 * 1024
 DEADLINE = 5.0
@@ -232,8 +232,8 @@ def main():
               and err.count(b"Invalid selection.") == 8 and not (cwd / "injected").exists())
         for choice in [b"1\n", b"5\n"]:
             rc, chosen_out, err = run(data=choice)
-            check(f"selection {choice.strip().decode()} fails safely while editor disabled",
-                  rc == 1 and chosen_out == out and err == DISABLED)
+            check(f"selection {choice.strip().decode()} rejects unapproved editor PATH",
+                  rc == 127 and chosen_out == out and err == MISSING_EDITOR)
         check("native version follows executable instead of cwd",
               run(args=("--version",), data=b"") == (0, b"0.1.0-dev\n", b""))
         check("invalid HOME is rejected",
@@ -333,7 +333,7 @@ def main():
         rc, raw, err = run(columns=90, updates={"TERM": "unknown", "NO_COLOR": None})
         check("unknown TERM remains plain", rc == 0 and not err and b"\x1b" not in raw)
         rc, raw, err = run(columns=90, data=b"1\n", updates={"COLORTERM": "truecolor", "NO_COLOR": None})
-        check("redirected stderr never uses ANSI when stdout is a colored PTY", rc == 1 and err == DISABLED)
+        check("redirected stderr never uses ANSI when stdout is a colored PTY", rc == 127 and err == MISSING_EDITOR)
 
         # Missing/corrupt/symlink/non-regular assets must never partially render.
         def fallback(label):
@@ -406,7 +406,7 @@ def main():
         rc, raw, err = run(columns=90, data=b"1\n",
                            action=lambda child, master: size(master, 44))
         check("resize while waiting does not change selection or redraw menu",
-              rc == 1 and err == DISABLED and raw.count(PROMPT) == 1)
+              rc == 127 and err == MISSING_EDITOR and raw.count(PROMPT) == 1)
         for width in (None, 90):
             rc, raw, err = run(columns=width, data=b"",
                                action=lambda child, master: os.kill(child.pid, signal.SIGINT))
