@@ -11,10 +11,13 @@ pub mod linux_fs;
 pub mod discovery;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub mod presentation;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod version;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-pub use version::version;
+pub use version::{banner_bytes, version};
 
 pub fn prototype_message() -> &'static str {
     "Projivator native development prototype"

@@ -56,13 +56,7 @@ Enter 0 to exit. Set NO_COLOR=1 to disable colors.
   --help     Show this help
   --version  Print the application version\n";
 
-    check(
-        &exe,
-        &[],
-        0,
-        "Projivator native development prototype\n",
-        "",
-    );
+    check(&exe, &[], 1, "", error);
     check(&exe, &["--help"], 0, help, "");
     check(&exe, &["-h"], 2, "", usage);
     check(&exe, &["--help", "--version"], 2, "", usage);
@@ -97,6 +91,7 @@ Enter 0 to exit. Set NO_COLOR=1 to disable colors.
     let good = "1.2.3-dev+001\n";
     fs::write(&file, good).unwrap();
     check(&exe, &["--version"], 0, good, "");
+    check(&exe, &[], 1, "", "HOME must be an absolute path.\n");
     fs::rename(&file, root.join("original")).unwrap();
     symlink("original", &file).unwrap();
     check(&exe, &["--version"], 1, "", error);

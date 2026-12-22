@@ -11,9 +11,9 @@ const O_PATH: i32 = 0o10000000;
 const O_NOFOLLOW: i32 = 0o400000;
 const O_NONBLOCK: i32 = 0o4000;
 
-/// Read VERSION relative to the resolved development executable, never the cwd.
-/// Requires Linux x86_64 with accessible /proc/self/fd. Fail closed otherwise.
-pub fn version() -> Option<String> {
+/// Resolve only the approved development layout; no current-directory
+/// search, arbitrary ancestor search, or installed-layout assumption.
+fn development_root() -> Option<std::path::PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let root = exe.parent()?.parent()?.parent()?;
     if !matches!(
@@ -22,18 +22,37 @@ pub fn version() -> Option<String> {
     ) {
         return None;
     }
-    read_version(&root.join("VERSION"))
+    Some(root.to_path_buf())
+}
+
+/// Read VERSION relative to the resolved development executable.
+pub fn version() -> Option<String> {
+    read_version(&development_root()?.join("VERSION"))
+}
+
+/// Read at most the original V001 size, without accepting links or special
+/// files. Presentation separately validates all bytes before rendering.
+pub fn banner_bytes() -> Option<Vec<u8>> {
+    read_regular_file(
+        &development_root()?.join("assets/branding/terminal-banner.txt"),
+        1211,
+    )
 }
 
 fn descriptor_path(file: &File) -> String {
     format!("/proc/self/fd/{}", file.as_raw_fd())
 }
 
-fn read_version(path: &Path) -> Option<String> {
-    // Pin each component without following filesystem symlinks or opening devices
-    // for I/O. Only the kernel's own descriptor links are followed intentionally.
+fn read_regular_file(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    // Requires the trusted Linux /proc interface. Pin each component without
+    // following filesystem symlinks or opening devices for I/O.
     let mut pinned = File::open("/").ok()?;
-    for component in path.components().skip(1) {
+    let mut components = path.components();
+    if components.next() != Some(Component::RootDir) {
+        return None;
+    }
+    let mut components = components.peekable();
+    while let Some(component) = components.next() {
         let Component::Normal(name) = component else {
             return None;
         };
@@ -42,9 +61,13 @@ fn read_version(path: &Path) -> Option<String> {
             .custom_flags(O_PATH | O_NOFOLLOW)
             .open(Path::new(&descriptor_path(&pinned)).join(name))
             .ok()?;
+        // Never traverse a pinned symlink or non-directory component.
+        if components.peek().is_some() && !pinned.metadata().ok()?.is_dir() {
+            return None;
+        }
     }
     let original = pinned.metadata().ok()?;
-    if !original.is_file() || original.len() > LIMIT {
+    if !original.is_file() || original.len() > limit {
         return None;
     }
 
@@ -59,9 +82,17 @@ fn read_version(path: &Path) -> Option<String> {
     }
 
     // Pinning prevents pathname substitution, not concurrent in-place writes.
-    let mut text = String::new();
-    let count = file.take(LIMIT + 1).read_to_string(&mut text).ok()?;
-    if count as u64 > LIMIT || text.pop() != Some('\n') || !valid_semver(&text) {
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() as u64 > limit {
+        return None;
+    }
+    Some(bytes)
+}
+
+fn read_version(path: &Path) -> Option<String> {
+    let mut text = String::from_utf8(read_regular_file(path, LIMIT)?).ok()?;
+    if text.pop() != Some('\n') || !valid_semver(&text) {
         return None;
     }
     Some(text)
