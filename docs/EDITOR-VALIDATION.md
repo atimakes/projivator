@@ -24,7 +24,8 @@ there is no silent fallback to another editor.
 HOME must belong to the effective user and must not be group/world
 writable. The `.local` ancestor must be private to that user (0700
 permission bits). The alias directory can be group writable only
-inside that private ancestor; this accommodates the verified 0775
+inside that private ancestor. World-write is rejected even there,
+including on revalidation. This accommodates the verified 0775
 reference layout without adopting a general writable-PATH policy.
 Target directories must be user-owned and not group/world writable.
 All descendant lookups use the existing descriptor-relative kernel
@@ -107,3 +108,19 @@ changed project, execution failure and nonzero/signal child status return 1.
 No automatic restart or other editor fallback. M5 SIGINT still exits 130;
 a process already dispatched is not forcibly terminated or retried.
 The mock tests do not establish actual desktop/session compatibility.
+
+## M7 descriptor and invocation evidence
+
+The ELF fixture appends one byte per attempt before validating argv or
+creating its exclusive result file. The test checks both records. It
+enumerates the mock's descriptors through procfs before opening the
+result, excluding the enumeration handle. The standard streams must
+refer to the null device for native launches. A normal test closes
+parent descriptors at spawn. A separate probe deliberately passes a
+harmless descriptor numbered at least 300 and expects to observe it.
+This distinguishes internal close-on-exec hygiene from parent-side
+filtering. It does not impose a new rule on inherited descriptors.
+
+The alias directory must be owned by the effective user. Modes 0755
+and 0775 remain supported beneath private .local. The tests reject
+0757 and 0777 on fresh lookup and on revalidation of a pinned candidate.

@@ -253,7 +253,8 @@ fn candidate(home: &Path, source: Source) -> io::Result<ZedInstallation> {
         let bin = local.child_directory("bin")?;
         // The reference alias parent is 0775, below verified private
         // .local. Other users cannot traverse that private ancestor.
-        if bin.metadata()?.uid() != uid {
+        let metadata = bin.metadata()?;
+        if metadata.uid() != uid || metadata.mode() & 0o002 != 0 {
             return Err(unsafe_installation());
         }
         let link = bin.editor_entry()?;

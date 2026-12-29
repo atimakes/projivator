@@ -4,8 +4,18 @@ All notable changes to Projivator will be documented here.
 
 ## [Unreleased]
 
+### Security
+
+- Reject world-writable Zed alias directories on discovery and revalidation.
+  Keep the user-owned 0775 alias directory under a private 0700 .local.
+
 ### Added
 
+- Added an isolated Bash/native compatibility campaign covering 159
+  historical objectives, fault injection, PTY timing and calibrated
+  peak RSS measurements. Internal M7 acceptance on 2026-12-29 includes
+  six approved differences and 13 maintainer-reported manual checks.
+  The Bash launcher remains the entry point.
 - Initial local project structure.
 - Git repository initialization.
 - Development instructions for AI-assisted workflows.

@@ -1,0 +1,160 @@
+id,bash_line,objective,related_native_suite,case
+HB-001,60,Empty categories,terminal_cli.py,D-001
+HB-002,61,EOF,terminal_cli.py,D-002
+HB-003,64,Missing category,terminal_cli.py,D-003
+HB-004,65,Exit via zero,terminal_cli.py,D-004
+HB-005,70,Spaces and exact Zed arguments,terminal_cli.py,D-005
+HB-006,72,"Grouping, sorting, numbering and filtering",terminal_cli.py,D-006
+HB-007,73,Only five projects,terminal_cli.py,D-007
+HB-008,74,Redirected output is plain,terminal_cli.py,D-008
+HB-009,76,Reject invalid selections,terminal_cli.py,D-009
+HB-010,77,Retry across categories,terminal_cli.py,D-010
+HB-011,79,Zero with available projects,terminal_cli.py,D-011
+HB-012,81,Help,terminal_cli.py,D-012
+HB-013,82,Help exits without Zed,terminal_cli.py,D-013
+HB-014,85,Version through symlink,terminal_cli.py,D-014
+HB-015,86,Version exits without Zed,terminal_cli.py,D-015
+HB-016,102,Missing VERSION,cli.rs,D-016
+HB-017,109,Accept 0.0.0,cli.rs,D-017
+HB-018,109,Accept 0.1.0,cli.rs,D-018
+HB-019,109,Accept 0.1.0-dev,cli.rs,D-019
+HB-020,109,Accept 1.2.3,cli.rs,D-020
+HB-021,109,Accept 10.20.30,cli.rs,D-021
+HB-022,109,Accept 1.0.0-alpha,cli.rs,D-022
+HB-023,109,Accept 1.0.0-alpha.1,cli.rs,D-023
+HB-024,109,Accept 1.0.0-beta.2,cli.rs,D-024
+HB-025,109,Accept 1.0.0-rc.1,cli.rs,D-025
+HB-026,109,Accept 1.0.0-0,cli.rs,D-026
+HB-027,109,Accept 1.0.0-01a,cli.rs,D-027
+HB-028,109,Accept 1.0.0-alpha-beta,cli.rs,D-028
+HB-029,109,Accept 1.0.0+build.42,cli.rs,D-029
+HB-030,109,Accept 1.0.0+001,cli.rs,D-030
+HB-031,109,Accept 1.0.0-rc.1+build.007,cli.rs,D-031
+HB-032,109,Accept 1.0.0--,cli.rs,D-032
+HB-033,109,Accept 999999999999999999999.0.0,cli.rs,D-033
+HB-034,117,Reject '',cli.rs,D-034
+HB-035,117,Reject '1',cli.rs,D-035
+HB-036,117,Reject '1.2',cli.rs,D-036
+HB-037,117,Reject '1.2.3.4',cli.rs,D-037
+HB-038,117,Reject 'v1.2.3',cli.rs,D-038
+HB-039,117,Reject '01.2.3',cli.rs,D-039
+HB-040,117,Reject '1.02.3',cli.rs,D-040
+HB-041,117,Reject '1.2.03',cli.rs,D-041
+HB-042,117,Reject '-1.2.3',cli.rs,D-042
+HB-043,117,Reject '1.2.3-',cli.rs,D-043
+HB-044,117,Reject '1.2.3+',cli.rs,D-044
+HB-045,117,Reject '1.2.3-01',cli.rs,D-045
+HB-046,117,Reject '1.2.3-alpha.01',cli.rs,D-046
+HB-047,117,Reject '1.2.3-alpha..1',cli.rs,D-047
+HB-048,117,Reject '1.2.3-alpha.',cli.rs,D-048
+HB-049,117,Reject '1.2.3+build..42',cli.rs,D-049
+HB-050,117,Reject '1.2.3+build+42',cli.rs,D-050
+HB-051,117,Reject '1.2.3-dev_test',cli.rs,D-051
+HB-052,117,Reject '1.2.3-ä',cli.rs,D-052
+HB-053,117,Reject ' 1.2.3',cli.rs,D-053
+HB-054,117,Reject '1.2.3 ',cli.rs,D-054
+HB-055,117,Reject '1.2.3/dev',cli.rs,D-055
+HB-056,122,Empty VERSION,cli.rs,D-056
+HB-057,125,Missing final LF,cli.rs,D-057
+HB-058,128,CRLF in VERSION,cli.rs,D-058
+HB-059,131,Reject shell metacharacters,cli.rs,D-059
+HB-060,132,No command execution,cli.rs,D-060
+HB-061,135,Reject terminal escape,cli.rs,D-061
+HB-062,136,No terminal escape in diagnostic,cli.rs,D-062
+HB-063,138,Invalid VERSION prevents menu and launch,cli.rs,D-063
+HB-064,140,Help ignores invalid VERSION,cli.rs,D-064
+HB-065,141,Help still prints usage,cli.rs,D-065
+HB-066,143,Unknown option precedes validation,cli.rs,D-066
+HB-067,147,Menu shows 0.1.0-dev,cli.rs,D-067
+HB-068,148,Menu exits with 0.1.0-dev,cli.rs,D-068
+HB-069,147,Menu shows 1.0.0+build.42,cli.rs,D-069
+HB-070,148,Menu exits with 1.0.0+build.42,cli.rs,D-070
+HB-071,152,Unknown option,editor_launch.py,D-071
+HB-072,154,Failed launch,editor_launch.py,D-072
+HB-073,155,Launch diagnostic,editor_launch.py,D-073
+HB-074,158,Missing Zed,editor_launch.py,D-074
+HB-075,164,Unicode and shell metacharacters,editor_launch.py,D-075
+HB-076,168,Raw control bytes passed only to mock,editor_launch.py,D-076
+HB-077,169,No terminal escape in name,editor_launch.py,D-077
+HB-078,170,Name stays on one line,editor_launch.py,D-078
+HB-079,176,Reject symlink at OpenSource,discovery_security.rs,D-079
+HB-080,176,Reject symlink at Projects,discovery_security.rs,D-080
+HB-081,176,Reject symlink at DevStudio,discovery_security.rs,D-081
+HB-082,185,True-color terminal,terminal_cli.py,D-082
+HB-083,188,Menu in terminal with NO_COLOR=1,terminal_cli.py,D-083
+HB-084,189,Plain terminal with NO_COLOR=1,terminal_cli.py,D-084
+HB-085,188,Menu in terminal with TERM=dumb,terminal_cli.py,D-085
+HB-086,189,Plain terminal with TERM=dumb,terminal_cli.py,D-086
+HB-087,204,Application name,terminal_cli.py,D-087
+HB-088,205,Application description,terminal_cli.py,D-088
+HB-089,206,Slogan,terminal_cli.py,D-089
+HB-090,207,Plain help,terminal_cli.py,D-090
+HB-091,209,Plain exact version,terminal_cli.py,D-091
+HB-092,249,Symlink resolves original banner,presentation.rs,D-092
+HB-093,253,Full at 120,presentation.rs,D-093
+HB-094,253,Full at 90,presentation.rs,D-094
+HB-095,255,Compact at 89,presentation.rs,D-095
+HB-096,255,Compact at 60,presentation.rs,D-096
+HB-097,255,Compact at 45,presentation.rs,D-097
+HB-098,257,Simple at 44,presentation.rs,D-098
+HB-099,257,Simple at 20,presentation.rs,D-099
+HB-100,262,Invalid width 0,presentation.rs,D-100
+HB-101,262,Invalid width abc,presentation.rs,D-101
+HB-102,262,Invalid width 99999999999999999999999,presentation.rs,D-102
+HB-103,262,Invalid width 2+100,presentation.rs,D-103
+HB-104,266,Unknown width,presentation.rs,D-104
+HB-105,268,COLUMNS when stty unavailable,presentation.rs,D-105
+HB-106,271,Terminal size takes precedence,presentation.rs,D-106
+HB-107,273,UTF-8 locale,presentation.rs,D-107
+HB-108,276,ASCII locale 'C',presentation.rs,D-108
+HB-109,276,ASCII locale 'POSIX',presentation.rs,D-109
+HB-110,276,ASCII locale '',presentation.rs,D-110
+HB-111,279,LC_ALL overrides UTF-8,presentation.rs,D-111
+HB-112,281,LC_CTYPE overrides LANG,presentation.rs,D-112
+HB-113,317,"Gradient direction, endpoints and resets (truecolor)",presentation.rs,D-113
+HB-114,317,"Gradient direction, endpoints and resets (24bit)",presentation.rs,D-114
+HB-115,319,V001 color consistency,presentation.rs,D-115
+HB-116,321,Compact Electric Blue and reset,presentation.rs,D-116
+HB-117,323,Indexed full banner,presentation.rs,D-117
+HB-118,327,Indexed gradient,presentation.rs,D-118
+HB-119,329,Basic ANSI banner,presentation.rs,D-119
+HB-120,330,"Basic violet, blue and cyan",presentation.rs,D-120
+HB-121,333,Unrecognized TERM 'unknown' is plain,presentation.rs,D-121
+HB-122,333,Unrecognized TERM '' is plain,presentation.rs,D-122
+HB-123,337,NO_COLOR=1 full,presentation.rs,D-123
+HB-124,338,NO_COLOR=1 plain,presentation.rs,D-124
+HB-125,337,NO_COLOR=0 full,presentation.rs,D-125
+HB-126,338,NO_COLOR=0 plain,presentation.rs,D-126
+HB-127,341,Dumb terminal simple,presentation.rs,D-127
+HB-128,342,Dumb terminal plain,presentation.rs,D-128
+HB-129,344,Redirected stable version header,presentation.rs,D-129
+HB-130,345,No redirected ANSI,presentation.rs,D-130
+HB-131,346,Redirected menu exits cleanly,presentation.rs,D-131
+HB-132,352,Failed launch with redirected stderr,editor_launch.py,D-132
+HB-133,353,Redirected diagnostic has no ANSI,editor_launch.py,D-133
+HB-134,367,Missing banner,terminal_cli.py,D-134
+HB-135,369,Help without assets,terminal_cli.py,D-135
+HB-136,370,Help without assets exits successfully,terminal_cli.py,D-136
+HB-137,372,Version without assets,terminal_cli.py,D-137
+HB-138,374,Launch without assets,terminal_cli.py,D-138
+HB-139,376,Empty banner,terminal_cli.py,D-139
+HB-140,378,Incomplete banner never renders partially,terminal_cli.py,D-140
+HB-141,389,Unreadable banner,terminal_cli.py,D-141
+HB-142,394,Banner symlink,terminal_cli.py,D-142
+HB-143,399,Branding directory symlink,terminal_cli.py,D-143
+HB-144,404,FIFO rejected without blocking,terminal_cli.py,D-144
+HB-145,407,Terminal injection rejected,terminal_cli.py,D-145
+HB-146,409,Shell injection rejected,terminal_cli.py,D-146
+HB-147,411,Oversized banner,terminal_cli.py,D-147
+HB-148,417,Embedded NUL rejected,terminal_cli.py,D-148
+HB-149,420,Trailing NUL rejected,terminal_cli.py,D-149
+HB-150,422,Invalid last row never renders partially,terminal_cli.py,D-150
+HB-151,424,Substituted banner glyph,terminal_cli.py,D-151
+HB-152,427,No palette file needed at runtime,terminal_cli.py,D-152
+HB-153,432,Long version preserved exactly,presentation.rs,D-153
+HB-154,435,Long version omitted from 45-column header,presentation.rs,D-154
+HB-155,436,Long version menu usable at 45,presentation.rs,D-155
+HB-156,435,Long version omitted from 90-column header,presentation.rs,D-156
+HB-157,436,Long version menu usable at 90,presentation.rs,D-157
+HB-158,460,Revalidate after menu display,editor_launch.py,D-158
+HB-159,465,Interrupt,terminal_cli.py,D-159

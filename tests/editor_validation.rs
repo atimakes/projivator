@@ -177,6 +177,25 @@ fn private_ancestor_and_target_directory_policy() {
 }
 
 #[test]
+fn alias_permissions_are_checked_again_before_dispatch() {
+    let f = Fixture::new("alias-modes");
+    f.setup_editor();
+    let bin = f.home().join(".local/bin");
+    for mode in [0o755, 0o775] {
+        fs::set_permissions(&bin, fs::Permissions::from_mode(mode)).unwrap();
+        let pinned = resolve_zed(f.home(), &f.path()).unwrap();
+        for unsafe_mode in [0o757, 0o777] {
+            fs::set_permissions(&bin, fs::Permissions::from_mode(unsafe_mode)).unwrap();
+            assert!(resolve_zed(f.home(), &f.path()).is_err());
+            assert!(pinned.revalidate(f.home(), &f.path()).is_err());
+        }
+    }
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o775)).unwrap();
+    fs::set_permissions(f.home().join(".local"), fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(resolve_zed(f.home(), &f.path()).is_err());
+}
+
+#[test]
 fn replacements_invalidate_a_pinned_observation() {
     let f = Fixture::new("replacement");
     let target = f.setup_editor();

@@ -41,13 +41,24 @@ def size(fd, columns):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, columns, 0, 0))
 
 
+def kill_owned_group(child):
+    # The unreaped session leader reserves the PID even after exit.
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def invoke(exe, home, mockbin, cwd, *, args=(), data=b"0\n", columns=None,
-           updates=None, action=None, tty_input=False, broken_stdout=False):
+           updates=None, action=None, tty_input=False, broken_stdout=False,
+           environment=None, pass_fds=(), cap=CAP, seconds=DEADLINE, timing=None, prompt=PROMPT):
     """Bound time/output, own one child session, never run a real editor."""
     env = {
         "HOME": str(home), "PATH": str(mockbin), "TERM": "xterm-256color",
         "LC_ALL": "C.UTF-8", "NO_COLOR": "1",
     }
+    if environment is not None:
+        env = environment.copy()
     for key, value in (updates or {}).items():
         if value is None:
             env.pop(key, None)
@@ -60,7 +71,7 @@ def invoke(exe, home, mockbin, cwd, *, args=(), data=b"0\n", columns=None,
     err = bytearray()
     acted = False
     sent = False
-    deadline = time.monotonic() + DEADLINE
+    deadline = time.monotonic() + seconds
     try:
         if columns is not None:
             if broken_stdout:
@@ -73,13 +84,14 @@ def invoke(exe, home, mockbin, cwd, *, args=(), data=b"0\n", columns=None,
             os.close(read_end)
         if tty_input and slave is None:
             raise ValueError("TTY input requires a PTY")
+        started = time.monotonic_ns()
         child = subprocess.Popen(
             [str(exe), *args], cwd=cwd, env=env,
             stdin=slave if tty_input else subprocess.PIPE,
             stdout=slave if slave is not None else (
                 broken_write if broken_stdout else subprocess.PIPE
             ),
-            stderr=subprocess.PIPE, start_new_session=True, close_fds=True,
+            stderr=subprocess.PIPE, start_new_session=True, close_fds=True, pass_fds=pass_fds,
         )
         if broken_write is not None:
             os.close(broken_write)
@@ -120,21 +132,32 @@ def invoke(exe, home, mockbin, cwd, *, args=(), data=b"0\n", columns=None,
             selector.register(stderr_fd, selectors.EVENT_READ, err)
             if action is None and not tty_input:
                 send_input()
-            while selector.get_map() or child.poll() is None:
+            # Keep the leader unreaped until its private group is cleaned.
+            exited = None
+            while selector.get_map() or exited is None:
+                if exited is None and os.waitid(os.P_PID, child.pid,
+                                               os.WEXITED | os.WNOHANG | os.WNOWAIT):
+                    exited = time.monotonic()
+                if exited and selector.get_map() and time.monotonic() - exited > 0.5:
+                    raise AssertionError("descendant kept stream open")
                 if time.monotonic() > deadline:
                     raise TimeoutError("native CLI exceeded deadline")
-                if not acted and PROMPT in out and (action is not None or tty_input):
+                if not acted and prompt in out and (action is not None or tty_input):
                     acted = True
                     if action is not None:
                         action(child, master)
                     if data or tty_input:
                         send_input()
-                if child.poll() is not None and slave is not None:
+                if exited is not None and slave is not None:
                     if termios.tcgetattr(slave) != original:
                         raise AssertionError("terminal mode changed")
                     os.close(slave)
                     slave = None
-                for event, _ in selector.select(0.05):
+                if not selector.get_map():
+                    if not exited:
+                        time.sleep(0.0001)
+                    continue
+                for event, _ in selector.select(min(0.05, max(0, deadline - time.monotonic()))):
                     try:
                         chunk = os.read(event.fd, 8192)
                     except BlockingIOError:
@@ -148,23 +171,24 @@ def invoke(exe, home, mockbin, cwd, *, args=(), data=b"0\n", columns=None,
                         selector.unregister(event.fd)
                         continue
                     event.data.extend(chunk)
-                    if len(out) + len(err) > CAP:
+                    if timing is not None and action and "prompt_ns" not in timing and prompt in out:
+                        timing["prompt_ns"] = time.monotonic_ns() - started
+                    if len(out) + len(err) > cap:
                         raise AssertionError("native CLI output cap exceeded")
             if (action is not None or tty_input) and not acted:
                 raise AssertionError("prompt not observed before process exit")
-        status = child.wait(timeout=max(0.1, deadline - time.monotonic()))
+        finished = time.monotonic_ns()
+        kill_owned_group(child)
+        status = child.wait(timeout=2)
+        if timing is not None:
+            timing["ns"] = finished - started
         if (home / "zed-invoked").exists():
             raise AssertionError("mock editor was unexpectedly executed")
         return status, bytes(out), bytes(err)
     finally:
         if child is not None:
-            if child.poll() is None:
-                # The child is still owned and alive; its dedicated process
-                # group cannot refer to an unrelated reused PID.
-                try:
-                    os.killpg(child.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+            if child.returncode is None:
+                kill_owned_group(child)
                 child.wait(timeout=2)
             for stream in (child.stdin, child.stdout, child.stderr):
                 if stream is not None and not stream.closed:

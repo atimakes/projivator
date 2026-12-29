@@ -26,8 +26,12 @@ fn check(exe: &Path, args: &[&str], code: i32, stdout: &str, stderr: &str) {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let out = capture(child.stdout.take().unwrap(), stdout);
-    let err = capture(child.stderr.take().unwrap(), stderr);
+    let output = child.stdout.take().unwrap();
+    let (out, err) = std::thread::scope(|scope| {
+        let reader = scope.spawn(move || capture(output, stdout));
+        let err = capture(child.stderr.take().unwrap(), stderr);
+        (reader.join().unwrap(), err)
+    });
     assert_eq!(child.wait().unwrap().code(), Some(code));
     assert!(out == stdout.as_bytes(), "stdout mismatch for {args:?}");
     assert_eq!(err, stderr.as_bytes());
@@ -37,6 +41,15 @@ fn check(exe: &Path, args: &[&str], code: i32, stdout: &str, stderr: &str) {
 fn cli_contract_in_private_layout() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cli-{}", std::process::id()));
     fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    struct Cleanup<'a>(&'a Path);
+    impl Drop for Cleanup<'_> {
+        fn drop(&mut self) {
+            if let Err(error) = fs::remove_dir_all(self.0) {
+                eprintln!("CLI fixture cleanup failed: {error}");
+            }
+        }
+    }
+    let cleanup = Cleanup(&root);
     let bin = root.join("target/debug");
     fs::create_dir_all(&bin).unwrap();
     let exe = bin.join("projivator");
@@ -108,5 +121,6 @@ Enter 0 to exit. Set NO_COLOR=1 to disable colors.
     );
     check(&exe, &["--version"], 1, "", error);
     check(&exe, &["--help"], 0, help, "");
-    fs::remove_dir_all(root).unwrap();
+    drop(cleanup);
+    assert!(!root.exists());
 }

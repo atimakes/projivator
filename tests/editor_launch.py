@@ -1,13 +1,11 @@
 """M6 native reference dispatch: owned fixtures and a compiled ELF mock only."""
 import os
 from pathlib import Path
-import selectors
+import fcntl
 import shutil
-import signal
-import subprocess
+from terminal_cli import invoke as capture
 import sys
 import tempfile
-import time
 
 PASSED = 0
 PROMPT = b"Select a project [0-"
@@ -25,7 +23,7 @@ def check(label, condition):
     print(f"PASS: {label}", flush=True)
 
 
-def invoke(exe, home, path, cwd, choice=b"1\n", action=None):
+def invoke(exe, home, path, cwd, choice=b"1\n", action=None, pass_fds=()):
     env = {
         "HOME": str(home), "PATH": path, "NO_COLOR": "1", "LC_ALL": "C.UTF-8",
         "DISPLAY": ":77", "WAYLAND_DISPLAY": "mock-wayland", "XDG_RUNTIME_DIR": str(home),
@@ -33,37 +31,9 @@ def invoke(exe, home, path, cwd, choice=b"1\n", action=None):
         "LD_LIBRARY_PATH": str(home / "nonexistent-libs"), "SSH_AUTH_SOCK": "mock-agent",
         "PROJIVATOR_TEST_SECRET": "synthetic-not-a-secret", "GIT_CONFIG_COUNT": "0",
     }
-    child = subprocess.Popen([exe], cwd=cwd, env=env, stdin=subprocess.PIPE,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             close_fds=True, start_new_session=True)
-    prefix = bytearray()
-    try:
-        if action is not None:
-            deadline = time.monotonic() + 5
-            with selectors.DefaultSelector() as selector:
-                selector.register(child.stdout, selectors.EVENT_READ)
-                while PROMPT not in prefix:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0 or not selector.select(remaining):
-                        raise TimeoutError("prompt not observed")
-                    chunk = os.read(child.stdout.fileno(), 8192)
-                    if not chunk:
-                        raise AssertionError("child exited before prompt")
-                    prefix.extend(chunk)
-                    if len(prefix) > 65536:
-                        raise AssertionError("fixture output too large")
-            action()
-        out, err = child.communicate(input=choice, timeout=5)
-        if len(prefix) + len(out) + len(err) > 65536:
-            raise AssertionError("fixture output too large")
-        return child.returncode, bytes(prefix) + out, err
-    finally:
-        if child.poll() is None:
-            os.killpg(child.pid, signal.SIGKILL)
-            child.wait(timeout=2)
-        for stream in (child.stdin, child.stdout, child.stderr):
-            if stream is not None and not stream.closed:
-                stream.close()
+    callback = (lambda *_: action()) if action else None
+    return capture(exe, home, path, cwd, environment=env, data=choice,
+                   action=callback, pass_fds=pass_fds, cap=65536)
 
 
 def main():
@@ -99,22 +69,41 @@ def main():
         fake.write_text('#!/bin/sh\n: > "$HOME/hostile-invoked"\nexit 99\n')
         fake.chmod(0o700)
         marker = home / "m6-launch.log"
+        calls = home / "calls"
         allowed = os.pathsep.join(map(str, (hostile, alias_dir, native_dir)))
 
-        def run(choice=b"1\n", path=allowed, action=None):
+        def run(choice=b"1\n", path=allowed, action=None, pass_fds=()):
             marker.unlink(missing_ok=True)
-            return invoke(exe, home, path, cwd, choice, action)
+            calls.unlink(missing_ok=True)
+            result = invoke(exe, home, path, cwd, choice, action, pass_fds)
+            if (calls.read_bytes() if calls.exists() else b"") != (b"+" if marker.exists() else b""):
+                raise AssertionError("unexpected mock attempt count")
+            return result
 
-        def record(expected):
+        def record(expected, descriptors=b""):
             fields = marker.read_bytes().split(b"\0")
             return fields == [os.fsencode(target), b"--new", os.fsencode(expected), b"/",
                               os.fsencode(home), b"/usr/bin:/bin", b":77", b"mock-wayland",
                               os.fsencode(home), b"unix:path=/nonexistent-m6-bus",
-                              b"<unset>", b"<unset>", b"<unset>", b"<unset>", b""]
+                              b"<unset>", b"<unset>", b"<unset>", b"<unset>", descriptors, b"null", b""]
 
         rc, _, err = run()
         check("ELF mock exact lossless argv, cwd, filtered environment and fd contract",
               rc == 0 and not err and record(project))
+        with open(root / "sentinel", "xb") as sentinel:
+            high = fcntl.fcntl(sentinel, fcntl.F_DUPFD_CLOEXEC, 300)
+            try:
+                rc, _, err = run()
+                check("closed parent descriptor absent", rc == 0 and record(project))
+                rc, _, err = run(pass_fds=(high,))
+                check("explicit high inherited descriptor observed",
+                      rc == 0 and record(project, f"{high},".encode()))
+            finally:
+                os.close(high)
+        alias_dir.chmod(0o777)
+        rc, _, err = run()
+        check("world writable alias never falls through", rc == 1 and err == UNSAFE and not marker.exists())
+        alias_dir.chmod(0o775)
         rc, _, err = run(path=str(native_dir))
         check("direct supported installation works", rc == 0 and not err and record(project))
         rc, _, err = run(b"2\n")
