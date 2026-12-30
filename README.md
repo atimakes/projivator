@@ -32,6 +32,10 @@ No alias or system command is installed.
 Run the isolated tests with `bash tests/test-projivator.sh`. They use
 a temporary workspace and a mock editor.
 
+For [public verification](docs/VERIFICATION.md), run `bash tests/verify.sh`.
+Use `--full` for additional compatibility checks or `--benchmark` for
+explicit performance measurements. All three profiles require Bubblewrap.
+
 ## Terminal display
 
 | Output | Header |

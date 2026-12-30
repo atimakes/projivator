@@ -6,18 +6,14 @@ differences. The maintainer reported all 13 manual checks passed and
 explicitly accepted M7, completing all 20 gates. Bash remains the entry
 point. Product work and publication decisions remain separate.
 
-The following instructions describe the original acceptance snapshot.
-Closeout updated this document, the changelog and the internal manifest.
-The original pins intentionally reject the later checkout. Preserve those
-pins when reviewing the historical results.
+For current checkouts see [Public verification](VERIFICATION.md).
+The former M7 shell entry point now delegates to the full public profile.
+Only the explicit benchmark profile measures performance.
 
-Run `bash tests/run_m7_verification.sh` from the reviewed checkout on the
-reference host. Review the script and confirm its SHA-256 separately.
-It expects the uncommitted M7 file set over the pinned M6 commit and a
-pre-existing, user-owned ignored target directory. The embedded hashes
-cover the reviewed inputs. Changes require a new review of those pins.
-The runner also checks the external project manifest using its pinned
-digest. No historical M0 runner or external script is needed.
+The remaining sections describe historical acceptance. The original host
+runner checked pinned uncommitted M7 inputs over M6 and an external
+manifest. Its restrictions, evidence layout and measurements apply to
+that preserved run. Public verification uses a fresh source snapshot.
 
 ## Boundaries
 

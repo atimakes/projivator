@@ -4,6 +4,12 @@ All notable changes to Projivator will be documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Added isolated default, full and explicit benchmark verification profiles
+  with working-tree snapshots, runner self-tests and local evidence.
+  The former M7 shell entry point now selects full verification.
+
 ### Security
 
 - Added an offline publication gate for the index, commits, history and
