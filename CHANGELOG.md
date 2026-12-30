@@ -11,6 +11,11 @@ All notable changes to Projivator will be documented here.
 
 ### Added
 
+- Added MIT licensing for eligible Projivator materials, including earlier
+  eligible revisions, the color palette and the terminal banner.
+- Documented separate graphical branding permissions and human-led,
+  AI-assisted development. Declared MIT in Cargo metadata and excluded
+  the seven separately governed graphics from the package.
 - Added an isolated Bash/native compatibility campaign covering 159
   historical objectives, fault injection, PTY timing and calibrated
   peak RSS measurements. Internal M7 acceptance on 2026-12-29 includes

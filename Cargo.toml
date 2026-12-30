@@ -2,3 +2,14 @@
 name = "projivator"
 version = "0.1.0-dev"
 edition = "2024"
+license = "MIT"
+# Separately governed artwork listed in BRANDING.md.
+exclude = [
+    "/assets/branding/logo.svg",
+    "/assets/branding/logo-transparent.svg",
+    "/assets/branding/logo-horizontal.svg",
+    "/assets/branding/github-banner.png",
+    "/assets/branding/social-preview.png",
+    "/assets/icons/projivator.svg",
+    "/assets/icons/projivator.png",
+]

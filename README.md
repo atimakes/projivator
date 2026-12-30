@@ -97,7 +97,41 @@ Atilla Uygur-Bicil (Atillium)
 
 [GitHub](https://github.com/Atillium)
 
-## License
+## Human-led, AI-assisted development
 
-The planned MIT software license and separate branding license are pending
-review. See the [asset guidelines](assets/README.md) before publication.
+Projivator is an independent open-source project created and maintained
+by Atilla Uygur-Bicil (Atillium).
+
+The maintainer works iteratively with AI tools, including ChatGPT and
+Codex. Human ideas, requirements and architectural decisions guide
+implementation, practical experimentation, testing and continuous review.
+AI tools assist with software development, architectural analysis,
+problem-solving, documentation and quality assurance.
+
+The maintainer directs the project, evaluates technical proposals,
+participates in development and retains responsibility for project
+decisions, acceptance criteria and publication approval. AI-assisted
+contributions remain subject to review for correctness, security and
+applicable third-party rights.
+
+## Software license
+
+The [MIT License](LICENSE) covers eligible Projivator materials in this
+repository, including earlier eligible Git revisions. These include Rust
+and Bash source code, automated tests and fixtures, public documentation,
+examples, project configuration and manifests, and operational resources
+such as the color palette and terminal banner.
+
+This grant applies to eligible launcher material incorporated into
+Projivator. It does not change the licensing of the separate original
+Atillium Dev Launcher repository. Independent third-party rights remain
+in effect.
+
+## Graphical branding
+
+The seven logo, banner, social preview and icon files listed in
+[BRANDING.md](BRANDING.md) have separate permissions. You may retain them
+in ordinary forks and historical copies. See the policy for reference
+uses, redistribution and the distinction between retaining artwork and
+using it to identify a modified product. The [asset guide](assets/README.md)
+also describes the typography and MIT-covered resources.

@@ -25,8 +25,31 @@ The editable design masters are maintained separately.
 
 ## Licensing
 
-Branding and trademark policies are pending final review.
-The planned MIT software license does not automatically
-define permissions for these branding assets.
+The [MIT License](../LICENSE) covers the [color palette](branding/color-palette.json)
+and the [terminal banner](branding/terminal-banner.txt). The maintainer
+created the terminal banner in collaboration with ChatGPT.
 
-Do not publish these assets before the licensing review.
+Only the following files in this directory have separate
+[graphical branding permissions](../BRANDING.md). Paths are relative to
+this directory.
+
+- `branding/logo.svg`
+- `branding/logo-transparent.svg`
+- `branding/logo-horizontal.svg`
+- `branding/github-banner.png`
+- `branding/social-preview.png`
+- `icons/projivator.svg`
+- `icons/projivator.png`
+
+## Typography
+
+Family declarations in the design materials include Space Grotesk,
+DejaVu Sans and Inter. A declaration does not establish which font or
+fallback rendered a particular export. Inter was declared in historical
+masters and was unavailable in the review environment.
+
+The reviewed Space Grotesk metadata identifies the SIL Open Font License
+1.1. DejaVu Sans carries Bitstream Vera-derived terms and applicable Arev
+terms. The exact font versions used for historical exports are unconfirmed.
+The artwork uses vector outlines or rasterized lettering. No font software
+is bundled.
