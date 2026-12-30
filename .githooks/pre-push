@@ -1,0 +1,5 @@
+#!/bin/sh
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 2
+cd "$root" || exit 2
+command -v python3 >/dev/null || exit 2
+exec python3 -I tools/publication_gate.py --pre-push "$@"

@@ -30,3 +30,15 @@ __pycache__/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Local publication, evidence and recovery data
+/.publication/
+/publication-report*.json
+/tools/publication_policy.local.json
+/private-evidence/
+/.ai-sessions/
+/backups/
+/verification-output/
+.secrets
+*.p12
+*.pfx

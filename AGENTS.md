@@ -89,3 +89,12 @@ After completing an implementation task, report:
 6. Suggested next steps.
 
 Do not commit or publish changes automatically.
+
+## Publication safety
+
+- Follow docs/PUBLICATION-SAFETY.md before publication. Review changes to
+  the scanner, policy and hooks independently before trusting them.
+- Inspect the staged snapshot and explicitly scan complete outgoing history
+  before transfer. Resolve blocks, mandatory reviews and scan failures first.
+- Keep private evidence outside Git. Never rely on ignore rules, hooks or
+  hosted CI alone. Hook activation requires separate maintainer approval.

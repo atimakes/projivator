@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "identities": [
+    "Atilla Uygur-Bicil <370530186+Atillium@users.noreply.github.com>"
+  ],
+  "assets": {
+    "assets/branding/github-banner.png": "62972b97678e7e16e51fd8aa4f141503d201433c5c3503c3e66d00587c15d2fc",
+    "assets/branding/logo-horizontal.svg": "c85c9292be93be04220ac13d7eb31071e76248bac8608c6d717fcc1e599e4851",
+    "assets/branding/logo-transparent.svg": "2cc25ea1c789c607e10140a11d553fd7c70a974b5ad47c2cbce82d06f473aa9a",
+    "assets/branding/logo.svg": "42c268b2d06012f7fa43cea0525cb8d302edb7561ae4e602a6f188ce3c1f53e2",
+    "assets/branding/social-preview.png": "db7b6cf1f1c91e4248261c9c457aaeb0dee07197fac08c56f614e0eb0521ffee",
+    "assets/icons/projivator.png": "76afd26bda62a92ad6e124e4df5f717976e2c720c2b9527d686c0773d5a32234",
+    "assets/icons/projivator.svg": "3a71567b8f4fb1179ea042ed9744371b995d65962704e5d924ddc89c330d8a70"
+  },
+  "synthetic": [
+    {
+      "rule": "PSG-02",
+      "path": "tests/editor_launch.py",
+      "blob": "02ae2cea1e7f0c470ba90fea10a264e6a0c6e6133cca6360e794c4de0f84d3fe",
+      "offset": 1117,
+      "fingerprint": "6064d8a35b85af36556ea6ca93c990f832531d7ff60f7798c38cd77dfd6d09c9",
+      "justification": "F01-01 Synthetic environment-filtering fixture. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    },
+    {
+      "rule": "PSG-03",
+      "path": "tests/m7_campaign.py",
+      "blob": "5702ec7e5a070902b566c3bd67f5c88139a32ebef925f8f0c6c5a42a05676a9a",
+      "offset": 991,
+      "fingerprint": "1b1b9ed473a5d75d7b5ed078efa8b726413c5d1e03c6088f4a52b85be852a594",
+      "justification": "F02-01 Isolated sandbox HOME assertion. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    },
+    {
+      "rule": "PSG-03",
+      "path": "tests/m7_campaign.py",
+      "blob": "5702ec7e5a070902b566c3bd67f5c88139a32ebef925f8f0c6c5a42a05676a9a",
+      "offset": 1897,
+      "fingerprint": "7fe35a85134a464cfa706fd1fcb1fe935e2f461e7665106bf2e1359b74179204",
+      "justification": "F02-02 Synthetic sandbox path inventory and validation. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    },
+    {
+      "rule": "PSG-03",
+      "path": "tests/m7_campaign.py",
+      "blob": "5702ec7e5a070902b566c3bd67f5c88139a32ebef925f8f0c6c5a42a05676a9a",
+      "offset": 3486,
+      "fingerprint": "88b016eb739c3eef902e7539d927a238ae62e51bb51adf931c3200463aa71b64",
+      "justification": "F02-03 Isolated synthetic invocation context. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    },
+    {
+      "rule": "PSG-03",
+      "path": "tests/run_m7_verification.sh",
+      "blob": "4b6304313a7a73908596b5228f57ea10a4522dcecc1384430857d00720570442",
+      "offset": 10336,
+      "fingerprint": "f75dbb2f5f8f89b4d96ed8787f44b39f25c6af860e3c1127cc0794bd80a9889f",
+      "justification": "F03-01 Explicit sandbox HOME assignment. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    },
+    {
+      "rule": "PSG-03",
+      "path": "tests/run_m7_verification.sh",
+      "blob": "4b6304313a7a73908596b5228f57ea10a4522dcecc1384430857d00720570442",
+      "offset": 10483,
+      "fingerprint": "f7a5edd673a1654aa8acb19d99106c131da7a4dba00a89600a0a13959e15071e",
+      "justification": "F03-02 Synthetic sandbox package-manager home assignment. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    },
+    {
+      "rule": "PSG-02",
+      "path": "tests/editor_launch.py",
+      "blob": "b643537c2b75976cb422eb480cbf263b18d8855c28b8b1a890549871a25a5732",
+      "offset": 1109,
+      "fingerprint": "6e71627e6d8ce1b493d1d7fe6a134d31e882a4d0d3afce7645e175d9eb8d70d9",
+      "justification": "F04-01 Historical version of the synthetic environment-filtering fixture. Authorized 2026-12-30.",
+      "review": "PUB-01.4/9.2/PUB-01.2"
+    }
+  ],
+  "exceptions": [],
+  "historical_controls": []
+}

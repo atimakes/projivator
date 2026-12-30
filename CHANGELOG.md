@@ -6,6 +6,13 @@ All notable changes to Projivator will be documented here.
 
 ### Security
 
+- Added an offline publication gate for the index, commits, history and
+  outgoing branches, with optional local hooks and synthetic tests.
+  Hardened snapshot and control verification, credential detection, policy
+  validation, resource limits and report privacy. Reconciled index counts and
+  added commit-specific review of historical controls. Activated seven
+  independently reviewed synthetic test matches.
+
 - Reject world-writable Zed alias directories on discovery and revalidation.
   Keep the user-owned 0775 alias directory under a private 0700 .local.
 
