@@ -1,4 +1,12 @@
-# Initial Zed validation contract (M6-A–C)
+# Native Zed validation and launch
+
+The native menu can launch Zed under the restricted installation policy
+below. The initial validation phase (M6-A–C) documents how candidates
+are checked. The [launch extension](#m6-de-reference-launch-extension)
+adds dispatch and the later M7 section records descriptor checks.
+The [Bash launcher](../bin/projivator) uses a separate PATH lookup.
+
+## Initial Zed validation contract (M6-A–C)
 
 This internal reference increment adds passive validation only. The M5
 terminal selection behaviour remains unchanged. No editor or mock

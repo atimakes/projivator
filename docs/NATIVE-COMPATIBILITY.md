@@ -1,4 +1,11 @@
-# Internal M7 verification
+# Native compatibility
+
+The native preview completed internal compatibility acceptance (M7).
+Bash remains the primary launcher. For a current checkout, follow
+[public verification](VERIFICATION.md). The [historical benchmarks](BENCHMARKS.md)
+identify the measured inputs and summarize the results.
+
+## Internal M7 verification
 
 M7 was accepted internally on 2026-12-29 for 0.1.0-dev. All 23 automated
 stages passed. The differential results were 153 matches and six approved

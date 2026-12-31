@@ -1,141 +1,172 @@
-![Projivator](assets/branding/github-banner.png)
+![Projivator development workspace manager banner](assets/branding/github-banner.png)
 
 # Projivator
 
-**Development Workspace Manager**
+**Development preview · pre-alpha · `0.1.0-dev`**
 
-Navigate your development workspace.
+Projivator helps Linux developers find local projects and open them in Zed
+from a numbered terminal menu. If you switch between several repositories
+during the day, you can pick a directory without typing its path.
 
-## About
+The **Bash launcher** remains the primary entry point. The **native Rust
+implementation** is available for evaluation after internal compatibility
+acceptance. This snapshot runs from a checkout. Standalone installation,
+configurable workspaces and general editor selection are still planned.
 
-Projivator is an open-source project in early development.
+## What works today
 
-The Bash launcher lists immediate, non-hidden project directories under
-`~/DevStudio/Projects/OpenSource`, `~/DevStudio/Projects/Private` and
-`~/DevStudio/Playground`. It skips symbolic links in these paths below
-the home directory.
+Both implementations list immediate, non-hidden project directories in
+three fixed categories, skip symbolic links below the home directory in
+these paths and offer responsive terminal branding. A project can be a
+directory without Git metadata.
 
-## Usage
-
-Run these commands from the repository root on Linux.
-
-```bash
-./bin/projivator
-./bin/projivator --help
-./bin/projivator --version
+```text
+$HOME/DevStudio/Projects/OpenSource/
+$HOME/DevStudio/Projects/Private/
+$HOME/DevStudio/Playground/
 ```
 
-Enter a project number to open the directory in a new Zed window.
-The launcher looks for `zed` on your `PATH`. Enter `0` to exit.
-No alias or system command is installed.
+For example, a directory named `atlas` directly inside `Playground` can
+appear in the menu. Its nested directories are not listed separately.
 
-Run the isolated tests with `bash tests/test-projivator.sh`. They use
-a temporary workspace and a mock editor.
+## Quick start with Bash
 
-For [public verification](docs/VERIFICATION.md), run `bash tests/verify.sh`.
-Use `--full` for additional compatibility checks or `--benchmark` for
-explicit performance measurements. All three profiles require Bubblewrap.
+Run these commands from the root of a trusted checkout on Linux.
 
-## Terminal display
+```bash
+./bin/projivator --help
+./bin/projivator --version
+./bin/projivator
+```
 
-| Output | Header |
-|---|---|
-| At least 90 columns with UTF-8 and a valid V001 asset | Full Unicode banner, description and slogan |
-| 45–89 columns, or full banner unavailable on a wide terminal | Compact ASCII name, description and slogan |
-| Below 45 columns, unknown width, missing or dumb terminal type | Application name only |
-| Redirected output | Plain application name and full version |
+Choose a project number to request a new Zed window. Enter `0` to exit.
+Bash looks up `zed` on `PATH`. Use trusted directories and executables.
+Bash checks paths and opens them in separate steps, so concurrent
+replacements can race validation.
 
-Projivator checks the output terminal size with `stty size` when available,
-then tries a positive `COLUMNS` value of up to five digits. The interactive
-header omits the version when it would overflow. The menu and project
-names can still wrap on narrow terminals.
+## Evaluate the native Rust implementation
 
-True Color terminals display a horizontal Vibrant Violet → Electric Blue →
-Turquoise gradient. The compact name uses Electric Blue. Projivator uses
-indexed or basic ANSI approximations on recognized lower-color terminals
-and leaves the terminal background unchanged. Set `NO_COLOR=1` to disable
-colors. Any non-empty value works. A dumb terminal or redirected output
-also disables styling.
+Use Linux x86_64, Rust and Cargo with edition 2024 support, and the
+standard Cargo target directory. Build and run from the same checkout.
 
-The launcher resolves the banner relative to the real script path. It
-checks the asset path, file type, byte limit, characters and layout before
-printing the banner. The V001 colors are embedded and tested against the
-approved palette. Keep the installation in a trusted directory. Bash
-checks paths and opens files in separate steps, so concurrent replacements
-can race these checks. The same limitation applies to project validation
-before starting Zed.
+```bash
+cargo build --offline --locked --release
+./target/release/projivator --help
+./target/release/projivator --version
+./target/release/projivator
+```
 
-## Planned Features
+Keep the executable in place. It resolves `VERSION` from the repository
+layout under `target/debug` or `target/release`. Copying the binary alone
+to another directory breaks that lookup.
 
-- Configurable workspace directories
-- Independent CLI, TUI and GUI interfaces
-- Editor and IDE auto-detection
-- Multiple editor selection
-- Further Zed integration targeted for v0.2.0
-- A native Zed extension, subject to API feasibility
-- Project search
-- Git integration
-- Customizable appearance
+Native discovery uses Linux filesystem descriptors and rejects mount
+transitions. The current policy requires an ext4 root mount and Linux
+`openat2` support. A separately mounted home can prevent discovery.
+Native launch accepts only the validated user-local Zed installation
+or its supported alias on `PATH`. Ownership, permissions and executable
+format checks cannot establish the editor's authenticity. See the
+[editor contract](docs/EDITOR-VALIDATION.md) before trying a launch.
 
-## Versioning
+## Requirements and usage
 
-Projivator uses [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
-Store the project version in `VERSION` on a single line ending with LF.
-Run `./bin/projivator --version` to print the complete version without a leading `v`.
+| Task | Requirements |
+| --- | --- |
+| Run the launcher | Linux, Bash 4.0 or later for the `${locale,,}` syntax, GNU utilities including `readlink` and an absolute `HOME` |
+| Open a project | Trusted Zed installation meeting the chosen implementation's rules |
+| Build the native preview | Linux x86_64, Rust/Cargo as above and a working system linker |
+| Run isolated verification | Linux x86_64, Bubblewrap and the [verification prerequisites](docs/VERIFICATION.md) |
 
-The launcher accepts releases, prerelease identifiers and optional build
-metadata. Examples include `0.1.0`, `0.1.0-dev`, `1.0.0-rc.1`,
-`1.0.0+build.42` and `1.0.0-beta.2+build.42`.
+Bash 4.0 is a syntax requirement only. The minimum supported Bash
+version has yet to be verified.
 
-## Platform
+Use `--help` for usage or `--version` for the full version. Set
+`NO_COLOR=1` to disable color. The header adapts to terminal width and
+uses a plain form for redirected output. No alias or system command
+is installed. Other operating systems are unsupported in this preview.
 
-Linux is the initial target platform.
+The Bash launcher checks terminal width with `stty size` and falls back
+to `COLUMNS`. At 90 columns or more it can show the full banner with a
+UTF-8 locale and valid banner asset. A compact header fits from 45
+columns. Narrow or unknown widths use the name alone. Menu entries
+can still wrap.
 
-## Development Status
+## Verification
 
-Pre-alpha. Not yet ready for public use.
+Review the [verification guide](docs/VERIFICATION.md) first. Run one
+command at a time from the repository root.
+
+```bash
+bash tests/verify.sh --help
+bash tests/verify.sh
+bash tests/verify.sh --full
+bash tests/verify.sh --benchmark
+```
+
+The default profile runs isolated regression checks. Full adds terminal,
+editor and differential compatibility checks. Only the explicit benchmark
+profile takes performance measurements.
+
+## Historical performance
+
+On 2026-12-29, one Linux reference system received the complete selection
+prompt for 250 synthetic projects in a median of **4.23 ms** with native
+Rust and **33.61 ms** with Bash. This measured time to the prompt, before
+any selection or editor launch. See [Benchmarks](docs/BENCHMARKS.md) for
+the measured inputs, sample sizes and limits.
+
+## Architecture and roadmap
+
+The Rust implementation separates discovery, presentation and editor
+launch. The Bash launcher supplies the historical behavior for
+[compatibility checks](docs/NATIVE-COMPATIBILITY.md). See the
+[architecture overview](docs/ARCHITECTURE.md) for the execution flow.
+
+The next product goal is a standalone workspace manager with setup,
+search and configurable editors. The [roadmap](ROADMAP.md) covers later
+Zed integration, other IDEs and graphical interface exploration.
+
+## Contributing and security
+
+See [Contributing](CONTRIBUTING.md) for review and testing guidance.
+Keep sensitive findings out of public issues. The [security policy](SECURITY.md)
+explains the pending private reporting arrangements.
+
+## Development history
+
+Follow the transition from a private launcher to native Rust in the
+[development history](docs/DEVELOPMENT-HISTORY.md). The
+[changelog](CHANGELOG.md) summarizes implemented changes.
 
 ## Author, Developer & Maintainer
 
-Atilla Uygur-Bicil (Atillium)
+**Atilla Uygur-Bicil (Atillium) — Author, Developer & Maintainer.**
 
-[GitHub](https://github.com/Atillium)
+### Human-led, AI-assisted development
 
-## Human-led, AI-assisted development
+Atilla Uygur-Bicil (Atillium) conceived, directed and developed Projivator
+with substantial AI-assisted collaboration. ChatGPT and Codex supported
+architecture discussions, implementation, testing, documentation,
+problem-solving and technical reviews.
 
-Projivator is an independent open-source project created and maintained
-by Atilla Uygur-Bicil (Atillium).
+The maintainer actively participated in development, defined requirements,
+evaluated proposals, made architectural and technical decisions, reviewed
+results and determined acceptance criteria. The maintainer retains
+responsibility for the project, implementation, security, acceptance and
+publication. AI-assisted contributions are subject to review for
+correctness, security and applicable third-party rights.
 
-The maintainer works iteratively with AI tools, including ChatGPT and
-Codex. Human ideas, requirements and architectural decisions guide
-implementation, practical experimentation, testing and continuous review.
-AI tools assist with software development, architectural analysis,
-problem-solving, documentation and quality assurance.
+## Software license and graphical branding
 
-The maintainer directs the project, evaluates technical proposals,
-participates in development and retains responsibility for project
-decisions, acceptance criteria and publication approval. AI-assisted
-contributions remain subject to review for correctness, security and
-applicable third-party rights.
-
-## Software license
-
-The [MIT License](LICENSE) covers eligible Projivator materials in this
-repository, including earlier eligible Git revisions. These include Rust
-and Bash source code, automated tests and fixtures, public documentation,
-examples, project configuration and manifests, and operational resources
-such as the color palette and terminal banner.
-
-This grant applies to eligible launcher material incorporated into
-Projivator. It does not change the licensing of the separate original
-Atillium Dev Launcher repository. Independent third-party rights remain
-in effect.
-
-## Graphical branding
+The [MIT License](LICENSE) covers eligible materials, including earlier
+eligible Git revisions, source code, tests, fixtures, public documentation,
+examples, configuration, manifests, the color palette and terminal banner.
+It covers eligible launcher material incorporated into Projivator. The
+separate original Atillium Dev Launcher repository retains its own terms.
+Independent third-party rights remain in effect.
 
 The seven logo, banner, social preview and icon files listed in
-[BRANDING.md](BRANDING.md) have separate permissions. You may retain them
-in ordinary forks and historical copies. See the policy for reference
-uses, redistribution and the distinction between retaining artwork and
-using it to identify a modified product. The [asset guide](assets/README.md)
-also describes the typography and MIT-covered resources.
+[BRANDING.md](BRANDING.md) have separate permissions. Ordinary forks may
+retain the files. Using the artwork to identify a modified product may
+require separate permission. See the [asset guide](assets/README.md) for
+typography and licensing details.

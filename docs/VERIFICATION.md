@@ -169,6 +169,9 @@ product. A successful probe does not establish profile acceptance.
 
 ## Measurements and publication
 
+See [Benchmarks](BENCHMARKS.md) for the historical M7 comparison and
+its measurement limits. The profile below collects a separate dataset.
+
 Benchmark retains five warmups and thirty timed samples for each Bash
 and native pair across help, version, empty, menu250, prompt250 and
 menu1000 (420 rows in samples.csv). Only prompt250 measures time to

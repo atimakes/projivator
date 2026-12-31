@@ -1,4 +1,11 @@
-# Initial native terminal contract (M5)
+# Native terminal interaction
+
+The native menu lists projects and dispatches a selection through the
+[Zed adapter](EDITOR-VALIDATION.md). The initial menu milestone (M5)
+preceded launch support. Its selection restrictions describe that phase.
+The M6 update at the end records the current launch behavior.
+
+## Initial native terminal contract (M5)
 
 Status: internal implementation contract; not a new public CLI or release promise.
 

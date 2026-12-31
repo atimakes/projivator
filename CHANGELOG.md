@@ -1,80 +1,65 @@
 # Changelog
 
-All notable changes to Projivator will be documented here.
-
 ## [Unreleased]
 
-### Added
-
-- Added isolated default, full and explicit benchmark verification profiles
-  with working-tree snapshots, runner self-tests and local evidence.
-  The former M7 shell entry point now selects full verification.
-
-### Security
-
-- Added an offline publication gate for the index, commits, history and
-  outgoing branches, with optional local hooks and synthetic tests.
-  Hardened snapshot and control verification, credential detection, policy
-  validation, resource limits and report privacy. Reconciled index counts and
-  added commit-specific review of historical controls. Activated seven
-  independently reviewed synthetic test matches.
-
-- Reject world-writable Zed alias directories on discovery and revalidation.
-  Keep the user-owned 0775 alias directory under a private 0700 .local.
+Development preview `0.1.0-dev`. The [development history](docs/DEVELOPMENT-HISTORY.md)
+records the dates and commits behind these changes.
 
 ### Added
 
-- Added MIT licensing for eligible Projivator materials, including earlier
-  eligible revisions, the color palette and the terminal banner.
-- Documented separate graphical branding permissions and human-led,
-  AI-assisted development. Declared MIT in Cargo metadata and excluded
-  the seven separately governed graphics from the package.
-- Added an isolated Bash/native compatibility campaign covering 159
-  historical objectives, fault injection, PTY timing and calibrated
-  peak RSS measurements. Internal M7 acceptance on 2026-12-29 includes
-  six approved differences and 13 maintainer-reported manual checks.
-  The Bash launcher remains the entry point.
-- Initial local project structure.
-- Git repository initialization.
-- Development instructions for AI-assisted workflows.
-- Initial project documentation.
-- Central development version file.
-- Git ignore rules.
-- Imported Atillium Dev Launcher v0.1.0 and its automated tests.
-- Added isolated tests for valid and invalid Semantic Versioning 2.0.0
-  strings, version file errors and safe handling of untrusted input.
-- Responsive Projivator V001 terminal branding with a horizontal
-  violet-to-blue-to-turquoise gradient, compact and narrow headers,
-  and an ASCII fallback for missing or invalid banners.
-- Terminal capability detection for True Color, indexed and basic ANSI
-  output, with isolated rendering and asset validation tests.
+- Initialized the repository, development instructions, documentation,
+  ignore rules and central `VERSION` file.
+- Imported Atillium Dev Launcher v0.1.0 and its tests. Added responsive
+  V001 terminal branding with Unicode, compact ASCII and narrow headers,
+  True Color, indexed and basic ANSI output, plus asset validation tests.
+- Established the Rust/Cargo foundation, native help and version handling,
+  project discovery, numerical menu and restricted Zed reference launch.
+- Added isolated Bash/native compatibility checks, fault injection, PTY
+  timing and calibrated maximum RSS measurements. Internal acceptance
+  covered 159 objectives with six approved differences and 13
+  maintainer-reported manual checks. Bash remains the primary entry point.
+- Established MIT licensing for eligible materials, including earlier
+  eligible revisions, the palette and terminal banner. Documented separate
+  permissions for seven graphical assets and excluded them from the Cargo
+  package. Declared MIT in Cargo metadata.
+- Added isolated default, full and explicit benchmark profiles with
+  working-tree snapshots, runner self-tests and local evidence.
+- Documented the architecture, historical measurements, contribution and
+  security guidance, roadmap and human-led, AI-assisted development.
 
 ### Changed
 
-- The launcher version test now reads the expected value from `VERSION`.
 - Renamed `bin/dev` to `bin/projivator` and `tests/test-dev.sh` to
   `tests/test-projivator.sh`. No compatibility alias is installed.
-- Updated the help text and menu identity to Projivator. Long versions
-  remain complete in redirected output and with `--version`.
+- Updated menu and help identity. Version tests read `VERSION`. Long
+  versions remain complete in redirected output and with `--version`.
+- Redirected the former M7 shell entry point to full public verification.
 
 ### Fixed
 
-- The launcher accepts prerelease identifiers and build metadata.
-- Version validation rejects leading zeros in major, minor, patch and
-  numeric prerelease identifiers.
+- Added support for SemVer prerelease identifiers and build metadata. The launcher
+  rejects leading zeros in major, minor, patch and numeric prerelease identifiers.
+  Added isolated coverage of malformed files and untrusted input.
 
-### Technical debt
+### Security
 
-- Review tests that check only an exit code or the absence of output.
-  An early startup failure can mimic an editor failure or make checks
-  for hidden project names and terminal escapes pass on empty output.
-- Review early termination in terminal and menu tests. With `set -e`,
-  a failed terminal command can stop the suite. A menu prompt timeout
-  also exits before later checks and the final summary.
+- Added bounded native version reads, descriptor-relative discovery and
+  revalidation of project and editor identities before native dispatch.
+- Reject world-writable Zed alias directories during discovery and
+  revalidation while allowing the user-owned 0775 alias directory under
+  a private 0700 `.local`.
+- Added the offline publication gate for the index, commits, history and
+  outgoing branches, with optional hooks and synthetic tests. Hardened
+  snapshot and control verification, credential detection, policy checks,
+  resource limits and report privacy. Reconciled index counts and added
+  commit-specific historical control review and seven independently
+  reviewed synthetic test matches.
 
-### Planned
+### Open technical debt
 
-- Define application architecture.
-- Implement configurable project discovery.
-- Implement editor and IDE detection.
-- Separate the CLI, TUI and GUI interfaces.
+- Review tests that check only exit status or missing output. An early
+  startup failure can mimic editor failure or make checks for hidden
+  names and terminal escapes pass on empty output.
+- Review early termination in terminal and menu tests. With `set -e` a
+  failed terminal command can stop the suite. A menu prompt timeout can
+  prevent later checks and the final summary.
