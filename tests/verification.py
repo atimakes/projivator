@@ -23,6 +23,7 @@ ENV = dict(PATH="/usr/bin:/bin", LC_ALL="C.UTF-8", GIT_OPTIONAL_LOCKS="0",
 USAGE = "Usage: bash tests/verify.sh [--full | --benchmark | --help]"
 NEW = {"tests/verify.sh", "tests/verification.py", "tests/verification_test.py",
        "docs/VERIFICATION.md"}
+METADATA = frozenset({".gitattributes", ".github/workflows/qualify-linux.yml"})
 
 
 FILE_BYTES = 16 << 20
@@ -216,6 +217,8 @@ def read_source(name, remaining=None):
         info = os.fstat(fd)
         check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1,
               "expected regular source without links")
+        if name in METADATA:
+            check(not info.st_mode & 0o111, "executable repository metadata")
         check(info.st_size <= FILE_BYTES, "source file too large, reduce to 16 MiB")
         check(remaining is None or info.st_size <= remaining,
               "snapshot too large, reduce source to 128 MiB")
@@ -261,9 +264,18 @@ def inventory(dest=None):
         flag, mode, _, stage = meta.split()
         check(flag == "H" and stage == "0" and mode in ("100644", "100755"),
               "unsupported index flags, conflict or file type")
+        if name in METADATA:
+            check(name in tree and tree[name][0] == mode == "100644",
+                  "repository metadata requires HEAD and index mode 100644")
         names.add(name)
         check(len(names) <= FILE_COUNT, "reduce selection to 10000 files")
     check(tree.keys() <= names, "staged deletions or renames unsupported")
+    # ls-files can report intent-to-add as a normal stage-zero empty blob.
+    if METADATA & names:
+        check(not collect("diff-index", "--cached", "--ita-invisible-in-index",
+                          "--no-renames", "--diff-filter=D", "--name-only", "-z",
+                          "HEAD", "--", *sorted(METADATA)),
+              "intent-to-add repository metadata unsupported")
     extras = set()
     for name in entries(collect("ls-files", "--others", "--exclude-standard", "-z",
                                 "--exclude=/.agents/", "--exclude=/.codex/", "--exclude=/.aws/")):
@@ -273,6 +285,7 @@ def inventory(dest=None):
     dirty = bool(extras or collect("diff-index", "--cached", "--name-only", "-z", "HEAD"))
     remaining = SNAPSHOT_BYTES
     files = {}
+    metadata = {}
     for name in sorted(names | extras):
         allowed = (name in {"Cargo.lock", "Cargo.toml", "VERSION", "bin/projivator",
                             ".githooks/pre-commit", ".githooks/pre-push",
@@ -281,18 +294,21 @@ def inventory(dest=None):
                        and Path(name).suffix in {".rs", ".sh", ".py", ".c", ".csv"})
                    or (name.startswith(("assets/icons/", "assets/branding/"))
                        and Path(name).suffix in {".png", ".svg", ".txt", ".json"}))
-        check(not any(p.startswith(".") or p.lower().startswith(("private", "backup"))
-                      for p in name.split("/") if p not in (".githooks", ".gitignore")),
-              "hidden or private path unsupported")
-        check(name in tree or name in NEW or allowed, "unsupported new index path")
-        check(allowed or name.endswith(".md") or name in {".gitignore", "LICENSE"},
-              "unexpected tracked input")
+        if name not in METADATA:
+            check(not any(p.startswith(".") or p.lower().startswith(("private", "backup"))
+                          for p in name.split("/") if p not in (".githooks", ".gitignore")),
+                  "hidden or private path unsupported")
+            check(name in tree or name in NEW or allowed, "unsupported new index path")
+            check(allowed or name.endswith(".md") or name in {".gitignore", "LICENSE"},
+                  "unexpected tracked input")
         data, mode = read_source(name, remaining)
         remaining -= len(data)
         blob = hashlib.new("sha1" if len(revision) == 40 else "sha256",
                            f"blob {len(data)}\0".encode()+data).hexdigest()
         dirty |= tree.get(name) != (mode, blob)
-        if allowed:
+        if name in METADATA:
+            metadata[name] = [mode, hashlib.sha256(data).hexdigest()]
+        elif allowed:
             files[name] = [mode, hashlib.sha256(data).hexdigest()]
             if dest:
                 path = dest/name
@@ -302,7 +318,7 @@ def inventory(dest=None):
                 path.chmod(0o755 if mode == "100755" else 0o644)
                 with path.open("rb") as copy:
                     check(copy.read(len(data)+1) == data, "snapshot copy failed")
-    return dict(revision=revision, dirty=dirty, files=files,
+    return dict(revision=revision, dirty=dirty, files=files, metadata=metadata,
                 index_sha256=hashlib.sha256(index).hexdigest())
 
 

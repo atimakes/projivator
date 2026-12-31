@@ -81,6 +81,12 @@ class Runner(unittest.TestCase):
     def test_selection(self):
         with patch.object(host, "git", self.git):
             self.assertFalse(host.inventory()["dirty"])
+            for name in ("src/.gitattributes", ".github/workflows/other.yml",
+                         ".github/workflows/qualify-linux.yaml", ".github/readme.md",
+                         "tests/.hidden.py", "src/Private.rs", "tests/backup-old.sh"):
+                with self.subTest(path=name), patch.object(self, "paths", self.paths+[name]):
+                    with self.assertRaisesRegex(host.Blocked, "hidden or private"):
+                        host.inventory()
             Path("src/lib.rs").write_bytes(b"modified")
             self.assertTrue(host.inventory()["dirty"])
             self.paths.append("src/new.rs")
@@ -165,6 +171,99 @@ class Runner(unittest.TestCase):
         self.assertFalse(os.access(dest/"src/lib.rs", os.X_OK))
         self.assertEqual((dest/script).read_bytes(), b"new")
         self.assertTrue(os.access(dest/script, os.X_OK))
+
+        # A separate disposable repository keeps the original dirty fixture intact.
+        fixture = self.root/"metadata"
+        fixture.mkdir()
+        os.chdir(fixture)
+        self.check_metadata_inventory()
+
+    def check_metadata_inventory(self):
+        def baseline():
+            Path(".git/HEAD").write_bytes(host.git("write-tree"))
+
+        host.git("init", "--quiet", "--template=")
+        attrs = Path(".gitattributes")
+        workflow = Path(".github/workflows/qualify-linux.yml")
+        workflow.parent.mkdir(parents=True)
+        attrs.write_bytes(b"tests/** linguist-detectable=false\n")
+        Path(".gitignore").write_text("/copy/\n")
+        controls = {".githooks/pre-commit", ".githooks/pre-push",
+                    "tools/publication_gate.py", "tools/publication_policy.json"}
+        for name in controls | {"src/lib.rs"}:
+            path = Path(name)
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"fixture")
+        host.git("add", ".gitignore", ".githooks", "tools", "src", str(attrs))
+        baseline()
+        initial = host.inventory()
+        self.assertFalse(initial["dirty"])
+        self.assertEqual(set(initial["metadata"]), {str(attrs)})
+        workflow.write_bytes(b"name: fixture\n")
+        with self.assertRaisesRegex(host.Blocked, "unexpected untracked"):
+            host.inventory()
+        host.git("add", str(workflow))
+        with self.assertRaisesRegex(host.Blocked, "requires HEAD"):
+            host.inventory()
+        baseline()
+        dest = Path("copy")
+        snap = host.snapshot(dest)
+        self.assertFalse(snap["dirty"])
+        self.assertEqual(snap["metadata"], {
+            str(p): ["100644", hashlib.sha256(p.read_bytes()).hexdigest()]
+            for p in (attrs, workflow)})
+        self.assertEqual(set(snap["files"]), controls | {"src/lib.rs"})
+        for name in snap["files"]:
+            self.assertEqual((dest/name).read_bytes(), b"fixture")
+        for path in (attrs, workflow):
+            with self.subTest(metadata=str(path)):
+                self.assertFalse((dest/path).exists())
+                original = path.read_bytes()
+                path.write_bytes(b"# dirty one\n")
+                first = host.inventory()
+                self.assertTrue(first["dirty"])
+                path.write_bytes(b"# dirty two\n")
+                second = host.inventory()
+                self.assertTrue(second["dirty"])
+                self.assertNotEqual(first["metadata"], second["metadata"])
+                with patch.object(host, "inventory", side_effect=[first, second]):
+                    with self.assertRaisesRegex(host.Blocked, "changed during capture"):
+                        host.snapshot(dest)
+                path.write_bytes(original)
+                for bit in (0o100, 0o010, 0o001):
+                    with self.subTest(bit=bit):
+                        path.chmod(0o600 | bit)
+                        with self.assertRaisesRegex(host.Blocked, "executable repository"):
+                            host.inventory()
+                path.chmod(0o600)
+                host.git("update-index", "--chmod=+x", str(path))
+                with self.assertRaisesRegex(host.Blocked, "mode 100644"):
+                    host.inventory()
+                baseline()
+                host.git("update-index", "--chmod=-x", str(path))
+                with self.assertRaisesRegex(host.Blocked, "mode 100644"):
+                    host.inventory()
+                baseline()
+                host.git("update-index", "--skip-worktree", str(path))
+                with self.assertRaisesRegex(host.Blocked, "index flags"):
+                    host.inventory()
+                host.git("update-index", "--no-skip-worktree", str(path))
+                host.git("update-index", "--force-remove", str(path))
+                with self.assertRaisesRegex(host.Blocked, "staged deletions"):
+                    host.inventory()
+                host.git("add", "--intent-to-add", str(path))
+                with self.assertRaisesRegex(host.Blocked, "intent-to-add"):
+                    host.inventory()
+                host.git("add", str(path))
+        self.assertEqual(host.inventory(), snap)
+        total = sum(Path(p).stat().st_size for p in
+                    [*snap["files"], *snap["metadata"], ".gitignore"])
+        for key, limit, reason in (("FILE_BYTES", attrs.stat().st_size-1, "file too large"),
+                                   ("SNAPSHOT_BYTES", total-1, "snapshot too large"),
+                                   ("FILE_COUNT", len(snap["files"])+2, "10000 files")):
+            with self.subTest(limit=key), patch.object(host, key, limit):
+                with self.assertRaisesRegex(host.Blocked, reason):
+                    host.inventory()
 
     def test_discovery(self):
         header = b"projects,iteration,elapsed_ns\n"
@@ -444,6 +543,20 @@ class Runner(unittest.TestCase):
         with patch.object(host, "mount", side_effect=[1, 2]):
             with self.assertRaises(host.Blocked):
                 host.read_source("src/lib.rs")
+        attrs = Path(".gitattributes")
+        attrs.symlink_to("src/lib.rs")
+        with self.assertRaisesRegex(host.Blocked, "without links"):
+            host.read_source(str(attrs))
+        attrs.unlink()
+        os.link("src/lib.rs", attrs)
+        with self.assertRaisesRegex(host.Blocked, "without links"):
+            host.read_source(str(attrs))
+        Path(".github").symlink_to("src")
+        with self.assertRaises(NotADirectoryError):
+            host.read_source(".github/workflows/qualify-linux.yml")
+        with patch.object(host, "mount", side_effect=[1, 2]):
+            with self.assertRaisesRegex(host.Blocked, "crosses a mount"):
+                host.read_source(str(attrs))
 
     def test_missing_tool(self):
         with patch.object(shutil, "which", return_value=None):

@@ -84,6 +84,20 @@ For initial bootstrap the four untracked paths tests/verify.sh,
 tests/verification.py, tests/verification_test.py and docs/VERIFICATION.md
 are also recognized. Other nonignored untracked paths block verification.
 
+Two exact paths have special metadata rules. Root-level `.gitattributes`
+and `.github/workflows/qualify-linux.yml` must each be present in HEAD
+and in the normal stage-zero index with Git mode `100644` when selected.
+Their working files must be regular files without any execute bits.
+Neither path is a bootstrap exception. An untracked qualification workflow
+blocks verification, and staging it alone does not make it eligible.
+Other workflows require separate review and explicit support.
+
+The supervisor records the Git mode and SHA-256 of each selected metadata
+file in the separate `metadata` map in source.json. It compares these
+fingerprints during capture and after a successful run, even when the
+checkout was already dirty. Neither file enters the sandbox copy.
+Inventory checks do not authorize a workflow for dispatch.
+
 The copy includes Cargo.toml, Cargo.lock, VERSION, bin/projivator,
 the four publication controls, source and fixtures under src, examples
 and tests (.rs, .py, .sh, .c, .csv), and branding and icon inputs
