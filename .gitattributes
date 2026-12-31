@@ -1,0 +1,8 @@
+# Report application implementation languages separately from
+# development, testing, benchmarking and publication infrastructure.
+# All files remain tracked and publicly accessible.
+
+tests/** linguist-detectable=false
+tools/** linguist-detectable=false
+examples/** linguist-detectable=false
+.githooks/** linguist-detectable=false
