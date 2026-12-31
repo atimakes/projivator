@@ -7,14 +7,11 @@ release maintenance or backport schedule.
 ## Reporting a vulnerability
 
 **Keep sensitive details out of public issues, discussions and pull
-requests.** GitHub private vulnerability reporting is the intended
-channel. Activation and verification are pending. No verified private
-reporting endpoint is available here yet.
+requests.** Report vulnerabilities privately through
+[GitHub Security Advisories](https://github.com/atimakes/projivator/security/advisories)
+using the **Report a vulnerability** button.
 
-Until the channel is confirmed, keep the report private. Before publishing the
-repository, the maintainer must enable GitHub private vulnerability
-reporting, verify the reporting route and replace this pending notice
-with final instructions.
+A GitHub account may be required to submit a report.
 
 Prepare a minimal report using synthetic data. Include the affected
 revision, Bash or native implementation, relevant platform details,
