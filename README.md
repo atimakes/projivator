@@ -130,7 +130,7 @@ Zed integration, other IDEs and graphical interface exploration.
 
 See [Contributing](CONTRIBUTING.md) for review and testing guidance.
 Keep sensitive findings out of public issues. The [security policy](SECURITY.md)
-explains the pending private reporting arrangements.
+explains how to report vulnerabilities privately.
 
 ## Development history
 
