@@ -64,12 +64,12 @@ execution is required.
 | --- | --- | --- |
 | PSG-01 | BLOCK | PEM private key markers, GitHub, sk-, Slack and AWS-style prefixes with length and alphabet checks |
 | PSG-02 | BLOCK | Password, passwd, pwd, secret, token, API or access key suffix assignments with colon or equals, and scheme URLs with userinfo |
-| PSG-03 | BLOCK | ASCII dotted-domain email except approved noreply addresses, Unix home, Users and root paths and Windows drive Users paths |
+| PSG-03 | BLOCK | ASCII dotted-domain email except current noreply addresses and exact historical spans, Unix home, Users and root paths and Windows drive Users paths |
 | PSG-04 | REVIEW | RFC1918-like dotted strings, lan, local and internal host suffixes, hostname or machine ID assignments |
 | PSG-05 | BLOCK | Path patterns PRIVATE and ARCHIVE in the scanner cover local configuration, key files, internal and private names, backups, AI exports and archives |
 | PSG-06 | BLOCK | Invalid UTF-8, selected control bytes, ZIP, gzip, RAR, 7z and tar signatures or listed archive suffixes |
 | PSG-07 | REVIEW | Blob size strictly above 1,048,576 bytes within the processing limit |
-| PSG-08 | BLOCK | Either raw commit identity differs from the exact approved name and address pairs |
+| PSG-08 | BLOCK | Either raw identity fails the exact current or commit-specific historical check |
 | PSG-09 | BLOCK | Nonprintable or undecodable names, backslashes, dot, dot-dot or Git components, symlinks, gitlinks and modes outside regular files and trees |
 | PSG-10 | REVIEW | Base64-like runs of 40+ bytes, sampled in consecutive chunks up to 64 bytes with at least 40 bytes, 29 symbols and 4.7 bits per byte of Shannon entropy |
 | PSG-11 | BLOCK | Invocation, integrity, object, policy, index, history or processing failure |
@@ -122,7 +122,8 @@ and visited path bytes, 64 MiB each for index bytes and listing, 256 KiB
 per local control, 64 KiB per other short Git response and 1 MiB or
 1024 records per push. Limits include 4096 path bytes, depth 128,
 200000 object reads, 200000 pending commits, 200000 LF bytes per commit,
-500000 path visits and 128 identities. A Linux address-space ceiling of
+500000 path visits, 128 current identities, 128 historical identity records
+and 4096 historical identity associations. A Linux address-space ceiling of
 768 MiB per process (or a lower inherited soft limit) and a 300-second
 whole-scan alarm apply. Pipe reads share that deadline. Git exit waits
 use ten seconds. Cleanup kills and reaps outstanding direct Git children.
@@ -142,7 +143,7 @@ lack controls as non-tip ancestors. Never extend LEGACY.
 For a control upgrade, authenticate all four previously accepted files
 against independently retained evidence. Establish every exact historical
 commit association by reviewing the complete graph, including merges.
-Prepare the new scanner and policy. The initially empty
+Prepare the new scanner and policy. The
 `historical_controls` array takes one record per older distribution with
 a unique `id`, a nonempty `commits` list of unique full lowercase commit
 IDs, a substantive printable `justification`, an independent `review`
@@ -201,9 +202,32 @@ investigative data or fingerprints of suspected secrets.
 4. Contributors should verify both identities before committing. Obtain
    consent and independently verify account ownership before adding a
    public display name and numeric GitHub noreply pair through policy review.
-   A new identity cannot change existing commit metadata. Removing a
-   previously accepted pair can block earlier commits. Recheck all affected
-   history and rerun tests.
+   Before committing, check both effective Git identities. After an
+   upgrade validate a prospective commit in isolation with the new controls.
+   The prior HEAD cannot serve as a current tip under the new distribution.
+
+### Retired identities
+
+Policy version 2 separates current pairs in `identities` from
+`historical_identities`. Each retired record has a unique `id`, a
+`review` reference, a substantive `justification`, exact full lowercase
+`commits`, a zero-based `policy_email_offset` in bytes and a unique
+`identity_sha256`. Hash the raw UTF-8 bytes of `Name <email>` without
+field prefix, date, time zone or newline. Require that digest for both
+author and committer of each listed object. Every other commit requires
+current pairs. Dates, branch names and ancestry confer no identity rights.
+
+PUB-05.3.5.1 covers the former pair on 12 existing commits. Independently,
+the last three retain the original four PUB-01 controls as ancestors.
+The nine earlier commits remain in LEGACY. Never extend either inventory
+automatically. Review any change against separately retained evidence.
+
+Only matching header email spans are exempt from the email detector.
+The old policy email at byte 61 also requires both validated headers,
+an approved non-tip control association and the exact policy path, mode,
+digest and email bytes. Cached blob detections are filtered anew on each
+visit. Messages, copies, paths and ref names receive no retired-address
+exemption. All other detectors still apply.
 
 At introduction the credential detector flags a synthetic environment
 assignment in tests/editor_launch.py. The path detector flags sandbox

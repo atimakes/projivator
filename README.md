@@ -140,11 +140,11 @@ Follow the transition from a private launcher to native Rust in the
 
 ## Author, Developer & Maintainer
 
-**Atilla Uygur-Bicil (Atillium) — Author, Developer & Maintainer.**
+**Atilla Uygur-Bicil (AtiMakes) — Author, Developer & Maintainer.**
 
 ### Human-led, AI-assisted development
 
-Atilla Uygur-Bicil (Atillium) conceived, directed and developed Projivator
+Atilla Uygur-Bicil (AtiMakes) conceived, directed and developed Projivator
 with substantial AI-assisted collaboration. ChatGPT and Codex supported
 architecture discussions, implementation, testing, documentation,
 problem-solving and technical reviews.

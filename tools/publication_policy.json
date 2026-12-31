@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "identities": [
-    "Atilla Uygur-Bicil <370530186+Atillium@users.noreply.github.com>"
+    "Atilla Uygur-Bicil <370530186+atimakes@users.noreply.github.com>"
   ],
   "assets": {
     "assets/branding/github-banner.png": "62972b97678e7e16e51fd8aa4f141503d201433c5c3503c3e66d00587c15d2fc",
@@ -78,5 +78,57 @@
     }
   ],
   "exceptions": [],
-  "historical_controls": []
+  "historical_controls": [
+    {
+      "id": "PUB-01",
+      "review": "PUB-05.3.5.1",
+      "controls": {
+        "tools/publication_gate.py": {
+          "mode": "100644",
+          "sha256": "5ba56c4a9d4696dfdc304553842a0182d4e61bd3599952f114f4d5ddd8b0f57e"
+        },
+        "tools/publication_policy.json": {
+          "mode": "100644",
+          "sha256": "3870d429b83f6a36408e523462e95686eefe01fa398593c271ef021bbe4fddb7"
+        },
+        ".githooks/pre-commit": {
+          "mode": "100755",
+          "sha256": "84238558c9c01b2bf835b29743d7ee825a70e60b8f28cff0bc90878570cf6639"
+        },
+        ".githooks/pre-push": {
+          "mode": "100755",
+          "sha256": "200f2e30d7ddecf30b3bae6f102ed289628ffd0ac57394246ba19d8039b30fbf"
+        }
+      },
+      "commits": [
+        "8109a16e42cf6822e5375279668596006b8a7568",
+        "4469a16958cbe7815c209b70e2740ec008881aca",
+        "cf5dc7045b61398b63289244b82747baa5eb8cdc"
+      ],
+      "justification": "Original gate verified against retained PUB-01 candidates and PUB-03 control inventory."
+    }
+  ],
+  "historical_identities": [
+    {
+      "id": "PUB-05",
+      "review": "PUB-05.3.5.1",
+      "policy_email_offset": 61,
+      "identity_sha256": "559a3904f20c681170723e7c29fded5220bbd620c3893d2ba55ff3ef029dc34c",
+      "commits": [
+        "8109a16e42cf6822e5375279668596006b8a7568",
+        "4469a16958cbe7815c209b70e2740ec008881aca",
+        "cf5dc7045b61398b63289244b82747baa5eb8cdc",
+        "b106bceda584511c4605858d0441c1e4559c8338",
+        "084b7dc06eea94a055ea054e3d95edda68adb8e0",
+        "94f06457f8fb833881d490a81741508a84767abf",
+        "97ac45205ffe3cc5a35517dd2ebc4e7454a054bd",
+        "cc871b638c18afcb05bc28530c02f34b2fdfc314",
+        "649d731ce66947558dbf4b5245342747e16de894",
+        "be988923aa0a32e05cd5d76836e91fc320f2cc12",
+        "b84c8983a62a2e2fcce6fa9de4e400e7175d020b",
+        "98ec0ab28145fc5f6dffdbad661179adf95020a1"
+      ],
+      "justification": "Preserve exact author and committer attribution before the GitHub account rename."
+    }
+  ]
 }

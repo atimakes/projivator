@@ -13,7 +13,7 @@ import subprocess
 import sys
 from collections import Counter
 
-POLICY_HASH = "3870d429b83f6a36408e523462e95686eefe01fa398593c271ef021bbe4fddb7"
+POLICY_HASH = "529089146da954cac5410020df9c0807c47616a4a8387bdb0a44a5150c12131e"
 POLICY = Path(__file__).with_name("publication_policy.json")
 LIMIT = 16 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
@@ -145,12 +145,39 @@ def historical_controls(records):
     return by_commit
 
 
+def historical_identities(records, current):
+    require(isinstance(records, list) and 0 < len(records) <= 128)
+    ids, by_commit = set(), {}
+    hashes = {digest(pair.encode()) for pair in current}
+    for record in records:
+        require(isinstance(record, dict) and set(record) == {
+            "id", "review", "justification", "identity_sha256", "policy_email_offset", "commits"})
+        for key in ("id", "review"):
+            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/#-]{2,127}", record[key]))
+        reason = record["justification"]
+        require(isinstance(reason, str) and reason.isprintable() and len(reason.strip()) >= 12)
+        value = record["identity_sha256"]
+        require(re.fullmatch("[a-f0-9]{64}", value) and value not in hashes)
+        require(record["id"] not in ids)
+        ids.add(record["id"])
+        hashes.add(value)
+        offset = record["policy_email_offset"]
+        require(type(offset) is int and 0 <= offset < 262144)
+        require(isinstance(record["commits"], list) and record["commits"])
+        for commit in record["commits"]:
+            require(re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit))
+            oid = commit.encode()
+            require(oid.strip(b"0") and oid not in by_commit and len(by_commit) < 4096)
+            by_commit[oid] = value, offset
+    return by_commit
+
+
 def policy(raw):
     require(digest(raw) == POLICY_HASH)
     data = json.loads(raw.decode(), object_pairs_hook=unique)
     require(isinstance(data, dict) and set(data) == {
-        "version", "identities", "assets", "exceptions", "synthetic", "historical_controls"})
-    require(type(data["version"]) is int and data["version"] == 1)
+        "version", "identities", "assets", "exceptions", "synthetic", "historical_controls", "historical_identities"})
+    require(type(data["version"]) is int and data["version"] == 2)
     ids = data["identities"]
     require(isinstance(ids, list) and 0 < len(ids) <= 128 and len(set(ids)) == len(ids))
     addresses = set()
@@ -188,7 +215,8 @@ def policy(raw):
             require(isinstance(reason, str) and reason.isprintable() and len(reason.strip()) >= 12)
             require(key not in seen)
             seen.add(key)
-    return data, historical_controls(data["historical_controls"])
+    return (data, historical_controls(data["historical_controls"]),
+            historical_identities(data["historical_identities"], ids))
 
 
 @contextmanager
@@ -215,18 +243,15 @@ def literal(rule, path, checksum, match):
     return rule, path, checksum, match.start(), digest(header.encode()+match.group())
 
 
-def disclosures(data, identities, approvals=None, path="", checksum=""):
-    emails = {identity.split("<")[1][:-1].encode() for identity in identities}
+def detections(data):
     for number, pattern in CHECKS:
         for match in re.finditer(pattern, data, re.I):
-            if number == 3 and pattern == PATTERNS[3] and match.group() in emails:
-                if not re.match(rb"[\w.-]", data[match.end():match.end()+1]):
-                    continue
-            if approvals and number in (2, 3) and literal(
-                    f"PSG-{number:02}", path, checksum, match) in approvals:
-                continue
-            yield number
-            break
+            if number not in (2, 3):
+                yield number, None, False
+                break
+            email = pattern == PATTERNS[3] and not re.match(
+                rb"[\w.-]", data[match.end():match.end()+1])
+            yield number, match, email
     for match in re.finditer(rb"[a-zA-Z0-9+/=_-]{40,}", data):
         word = match.group()
         for start in range(0, len(word)-39, 64):
@@ -234,8 +259,24 @@ def disclosures(data, identities, approvals=None, path="", checksum=""):
             if len(set(sample)) >= 29:
                 probs = [n / len(sample) for n in Counter(sample).values()]
                 if -sum(p * math.log2(p) for p in probs) >= 4.7:
-                    yield 10
+                    yield 10, None, False
                     return
+
+
+def filter_findings(findings, identities, historical=None, approvals=None, path="", checksum=""):
+    emails = {identity.split("<")[1][:-1].encode() for identity in identities}
+    for number, match, email in findings:
+        if email and (match.group() in emails or
+                      (historical and historical.get(match.start()) == match.group())):
+            continue
+        if approvals and number in (2, 3) and literal(
+                f"PSG-{number:02}", path, checksum, match) in approvals:
+            continue
+        yield number
+
+
+def disclosures(data, identities, historical=None):
+    return filter_findings(detections(data), identities, historical)
 
 
 class Gate:
@@ -248,6 +289,7 @@ class Gate:
         self.failure = 11
         self.total = 0
         self.invalid_controls = False
+        self.policy_email = None
 
     def report(self, rules, path, checksum):
         location = digest(path)
@@ -286,8 +328,8 @@ class Gate:
         require(sum(self.objects.values()) <= 200000)
         return data
 
-    def blob(self, oid, name):
-        key = oid, name if name in self.synthetic else None
+    def blob(self, oid):
+        key = oid
         if key not in self.blobs:
             data = self.read(oid, b"blob")
             checksum = digest(data)
@@ -302,12 +344,11 @@ class Gate:
                 binary, foreign = True, False
             png = data.startswith(b"\x89PNG")
             graphic = png or bool(re.search(rb"<(?:[\w.-]+:)?svg[\s/>]", data, re.I))
-            if not binary:
-                rules.update(disclosures(data, self.config["identities"],
-                                         self.synthetic.get(name), name, checksum))
+            # Cache raw detector matches only. Permissions depend on the occurrence.
+            findings = () if binary else tuple(detections(data))
             if data.startswith((b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b", b"Rar!", b"7z\xbc")) or data[257:262] == b"ustar":
                 rules.add(6)
-            self.blobs[key] = checksum, rules, binary, graphic, foreign
+            self.blobs[key] = checksum, rules, binary, graphic, foreign, findings
         return self.blobs[key]
 
     def entry(self, path, mode, oid):
@@ -329,7 +370,13 @@ class Gate:
         if mode == b"40000":
             self.tree(path+b"/", oid)
         elif mode != b"160000":
-            checksum, content, binary, graphic, foreign = self.blob(oid, name)
+            checksum, content, binary, graphic, foreign, findings = self.blob(oid)
+            historical = None
+            if (self.policy_email and path == b"tools/publication_policy.json"
+                    and mode == CONTROLS[path] and checksum == self.policy_email[0]):
+                historical = self.policy_email[1]
+            rules.update(filter_findings(findings, self.config["identities"], historical,
+                                         self.synthetic.get(name), name, checksum))
             rules.update(content)
             approved = self.config["assets"].get(name) == checksum
             if binary and not approved:
@@ -381,13 +428,28 @@ class Gate:
                     require(len(pending) < 200000)
                     pending.append(parent)
                 i += 1
-            rules = set(disclosures(raw, self.config["identities"]))
+            rules = set()
+            previous = self.previous.get(oid)
+            spans = {}
+            start = sum(len(line)+1 for line in lines[:i])
+            self.policy_email = None
             for field in (b"author", b"committer"):
                 match = re.fullmatch(field+rb" ([^<>]+ <[^<>]*>) [0-9]+ [+-][0-9]{4}", lines[i])
                 require(match)
-                if match[1].decode() not in self.config["identities"]:
+                if previous:
+                    if digest(match[1]) != previous[0]:
+                        rules.add(8)
+                    else:
+                        email = match[1].split(b"<")[1][:-1]
+                        spans[start + lines[i].index(b"<") + 1] = email
+                elif match[1].decode() not in self.config["identities"]:
                     rules.add(8)
+                start += len(lines[i])+1
                 i += 1
+            rules.update(disclosures(raw, self.config["identities"], spans))
+            if previous and len(spans) == 2 and oid in self.historical and oid not in tips:
+                policy_hash = self.historical[oid][b"tools/publication_policy.json"]
+                self.policy_email = policy_hash, {previous[1]: next(iter(spans.values()))}
             for line in lines[i:]:
                 require(line.startswith(b" ") or re.fullmatch(rb"(?!tree |parent |author |committer )[\w-]+ .+", line))
             self.report(rules, b"commit:"+oid, digest(raw))
@@ -451,7 +513,7 @@ class Gate:
 
     def run(self, args):
         self.trusted = controls()
-        self.config, self.historical = policy(self.trusted[b"tools/publication_policy.json"][0])
+        self.config, self.historical, self.previous = policy(self.trusted[b"tools/publication_policy.json"][0])
         self.synthetic = {}
         for item in self.config["synthetic"]:
             self.synthetic.setdefault(item["path"], set()).add(tuple(
@@ -461,7 +523,7 @@ class Gate:
         self.width = hashlib.new(self.algorithm).digest_size*2
         self.zero = b"0"*self.width
         self.current = {path: digest(value[0]) for path, value in self.trusted.items()}
-        require(all(self.valid(oid) for oid in self.historical))
+        require(all(self.valid(oid) for oid in self.historical.keys() | self.previous.keys()))
         with process("cat-file", "--batch", stdin=subprocess.PIPE) as self.proc:
             if args == ["--staged"]:
                 self.staged()

@@ -439,6 +439,129 @@ class Tests(unittest.TestCase):
         self.exact("export MY_"+"TOKEN"+"=' '", "PSG-02")
         self.exact("pass"+"word == ''")
 
+    def former(self):
+        return CONFIG["identities"][0].replace("+atimakes", "+Atillium")
+
+    def test_future_roles(self):
+        name, email = CONFIG["identities"][0][:-1].split(" <")
+        old = self.former().split("<")[1][:-1]
+        unknown = "other"+"@example.org"
+        for author, committer in ((old, old), (old, email), (email, old),
+                                  (unknown, email), (email, unknown),
+                                  (email.upper(), email), ("9"+email, email),
+                                  (email.replace("+atimakes", "+other"), email)):
+            with self.subTest(author=author, committer=committer):
+                self.env.update(GIT_AUTHOR_EMAIL=author, GIT_COMMITTER_EMAIL=committer)
+                self.commit()
+                out = self.scan(1, "PSG-08", "--current")
+                self.assertIn("PSG-03", out)
+        self.env.update(GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_EMAIL=email)
+        for role in ("AUTHOR", "COMMITTER"):
+            key = "GIT_"+role+"_NAME"
+            self.env[key] = "Other"
+            self.commit()
+            self.scan(1, "PSG-08", "--current")
+            self.env[key] = name
+        self.scan(1, "PSG-08", "--pre-push", data=self.update())
+
+    def test_historical_schema(self):
+        record = CONFIG["historical_identities"][0]
+        ids = record["commits"]
+        active = GATE["digest"](CONFIG["identities"][0].encode())
+        invalid = [dict(commits=c) for c in ([], ids*2, [ZERO], ["HEAD"], ["*"],
+                                              [ids[0][:7]], [ids[0].upper()], ["a"*64])]
+        invalid += [dict(review=""), dict(justification="short"), dict(identity_sha256=active),
+                    dict(identity_sha256="bad"), dict(extra=True), dict(policy_email_offset=True),
+                    dict(policy_email_offset=-1)]
+        for records in [[], [record]*2, [record]*129] + [[dict(record, **v)] for v in invalid]:
+            script = self.repin(dict(CONFIG, historical_identities=records))
+            self.scan(2, "PSG-11", script=script)
+
+    def migration(self, copy=None, message="sample"):
+        self.git("switch", "--orphan", "prior")
+        self.git("restore", "--source=main", "--staged", "--worktree", ".githooks", "tools")
+        pair = self.former()
+        email = pair.split("<")[1][:-1]
+        raw = json.dumps(dict(identities=[pair])).encode()
+        self.put("tools/"+POLICY.name, raw)
+        if copy:
+            self.put(copy, raw)
+        current = self.env.copy()
+        self.env.update(GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_EMAIL=email)
+        self.commit(message)
+        self.env = current
+        controls = self.distribution()
+        if copy:
+            self.git("rm", copy)
+        record = dict(CONFIG["historical_identities"][0], commits=controls["commits"],
+                      policy_email_offset=raw.index(email.encode()))
+        config = dict(CONFIG, historical_identities=[record], historical_controls=[controls])
+        script = self.repin(config)
+        self.commit()
+        return script, config
+
+    def test_migration_modes(self):
+        script, config = self.migration()
+        self.scan(0, script=script)
+        for args in (("--history", "HEAD"), ("--ci",), ("--current",)):
+            self.scan(0, "", *args, script=script)
+        self.scan(0, "", "--pre-push", data=self.update("prior"), script=script)
+        old = config["historical_controls"][0]["commits"][0]
+        self.scan(2, "PSG-11", "--history", old, script=script)
+        self.git("branch", "older", old)
+        self.scan(2, "PSG-11", "--pre-push", data=self.update("older"), script=script)
+        self.git("restore", "--source="+old, "--staged", "tools")
+        self.commit()
+        self.scan(2, "PSG-11", "--current", script=script)
+
+    def test_identity_independent(self):
+        _, config = self.migration()
+        record = config["historical_identities"][0]
+        base = record["commits"][0]
+        for change in (dict(identity_sha256="1"*64), dict(commits=["1"*40]),
+                       dict(policy_email_offset=0)):
+            self.git("switch", "-c", next(iter(change)), base)
+            script = self.repin(dict(config, historical_identities=[dict(record, **change)]))
+            self.commit()
+            out = self.scan(1, "PSG-03", "--ci", script=script)
+            self.assertEqual("PSG-08" in out, "policy_email_offset" not in change)
+
+    def test_retired_email(self):
+        old = self.former().split("<")[1][:-1]
+        self.commit(old)
+        self.scan(1, "PSG-03", "--current")
+        for path in ("example.rs", "docs/example.md"):
+            self.exact(old, "PSG-03", path=path)
+            self.put(path, "safe")
+        self.put("a", "secret"+"="+old)
+        self.assertIn("PSG-03", self.scan(1, "PSG-02"))
+        self.scan(1, "PSG-03", "--pre-push",
+                  data=self.update().replace("refs/heads/main "+ZERO, "refs/heads/"+old+" "+ZERO))
+
+    def test_historical_message(self):
+        script, _ = self.migration(message=self.former())
+        self.scan(1, "PSG-03", "--ci", script=script)
+
+    def test_cache_allowed_first(self):
+        script, _ = self.migration(copy="z")
+        self.assertEqual(self.scan(1, "PSG-03", "--ci", script=script).count("PSG-03"), 1)
+
+    def test_cache_denied_first(self):
+        script, _ = self.migration(copy="b")
+        self.assertEqual(self.scan(1, "PSG-03", "--ci", script=script).count("PSG-03"), 1)
+
+    def test_authenticated_controls(self):
+        _, config = self.migration()
+        old = config["historical_controls"][0]
+        base = old["commits"][0]
+        for i, path in enumerate(old["controls"]):
+            self.git("switch", "-c", "case"+str(i), base)
+            files = old["controls"].copy()
+            files[path] = dict(files[path], sha256="1"*64)
+            script = self.repin(dict(config, historical_controls=[dict(old, controls=files)]))
+            self.commit()
+            self.scan(2, "PSG-11", "--ci", script=script)
+
     def test_identity(self):
         email = CONFIG["identities"][0].split("<")[1][:-1]
         self.exact(email)
@@ -583,7 +706,7 @@ class Tests(unittest.TestCase):
                         justification="Synthetic fixture review")
         assets = CONFIG["assets"].copy()
         _, value = assets.popitem()
-        bad = [dict(version=True), dict(version=1.0), dict(identities=CONFIG["identities"]*2),
+        bad = [dict(version=True), dict(version=1), dict(version=2.0), dict(version=1.0), dict(identities=CONFIG["identities"]*2),
                dict(exceptions={}), dict(exceptions=[decision]*2), dict(synthetic=[{}])]
         bad += [dict(assets={**assets, path:value}) for path in
                 ("assets//a.png", "assets/../a.svg", "/a.svg", "assets/./a.png")]
