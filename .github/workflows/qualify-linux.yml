@@ -1,0 +1,229 @@
+name: Linux runner qualification
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: projivator-linux-qualification
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    name: Linux capability probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Require reviewed execution context
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ||
+                "$GITHUB_REPOSITORY" != "atimakes/projivator" ||
+                "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "BLOCKED - unsupported execution context"
+            exit 2
+          fi
+
+      - name: Checkout reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 09bf97db526dd2cc483fb0535d0ff2147f161e6a
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+
+      - name: Run isolated capability probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+
+          export PATH=/usr/bin:/bin
+          unset CDPATH BASH_ENV ENV
+
+          result=0
+          # Only the bootstrap completion record goes to the shell.
+          record=$(
+            /usr/bin/env -i PATH="$PATH" HOME="$HOME" LC_ALL=C.UTF-8 \
+              /usr/bin/python3 -I -B -S - "$GITHUB_WORKSPACE" 3>&1 >/dev/null 2>&1 <<'PY'
+          import hashlib
+          import os
+          import re
+          import signal
+          import stat
+          import subprocess
+          import sys
+          import types
+
+          revision = b"09bf97db526dd2cc483fb0535d0ff2147f161e6a"
+          tree = b"169d5d9c4e1b0d97894d72b80a30db1a068d3f90"
+          # SHA-256 of git ls-tree -rz at the reviewed revision.
+          listing = "0f880fff2fa5291f2579b0b47502d79ffe1455d1ac597c3fb6817db29104e0a0"
+          root = sys.argv[1]
+          supervisor = b"tests/verification.py"
+          env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null",
+                     GIT_NO_REPLACE_OBJECTS="1", GIT_OPTIONAL_LOCKS="0",
+                     GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1")
+
+          def check(condition):
+              if not condition:
+                  raise ValueError()
+
+          def timeout(*_):
+              raise TimeoutError()
+
+          def git(*args):
+              cmd = ["/usr/bin/git", "-c", "core.fsmonitor=false", *args]
+              with subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, start_new_session=True) as child:
+                  signal.alarm(15)
+                  try:
+                      data = child.stdout.read(1048577)
+                      check(len(data) <= 1048576 and child.wait() == 0)
+                      return data
+                  finally:
+                      signal.alarm(0)
+                      if child.returncode is None:
+                          os.killpg(child.pid, signal.SIGKILL)
+
+          def inventory():
+              check(root == os.getcwd() and os.path.isabs(os.environ["HOME"]))
+              check(git("rev-parse", "--show-toplevel") == os.fsencode(root) + b"\n")
+              check(git("rev-parse", "--verify", "HEAD") == revision + b"\n")
+              check(git("rev-parse", "--verify", "HEAD^{tree}") == tree + b"\n")
+              check(git("rev-parse", "--show-object-format") == b"sha1\n")
+              for extra in ([], ["--cached"]):
+                  check(not git("diff", "--quiet", "--no-ext-diff", "--no-textconv", *extra, "--"))
+
+              raw = git("ls-tree", "-rz", revision.decode())
+              check(hashlib.sha256(raw).hexdigest() == listing and raw.endswith(b"\0"))
+              files = {}
+              for entry in raw[:-1].split(b"\0"):
+                  meta, name = entry.split(b"\t", 1)
+                  mode, kind, oid = meta.split(b" ")
+                  check(kind == b"blob" and mode in (b"100644", b"100755"))
+                  check(re.fullmatch(rb"[0-9a-f]{40}", oid) and name not in files)
+                  check(all(p not in (b"", b".", b"..", b".git") for p in name.split(b"/")))
+                  files[name] = mode, oid
+
+              # Match every stage-zero entry and require zero debug flags.
+              index = git("ls-files", "--stage", "--debug", "-z")
+              stats = re.compile(rb"  ctime: \d+:\d+\n  mtime: \d+:\d+\n"
+                                 rb"  dev: \d+\tino: \d+\n  uid: \d+\tgid: \d+\n"
+                                 rb"  size: \d+\tflags: 0\n")
+              pos = 0
+              for name in sorted(files):
+                  mode, oid = files[name]
+                  header = mode + b" " + oid + b" 0\t" + name + b"\0"
+                  check(index.startswith(header, pos))
+                  match = stats.match(index, pos + len(header))
+                  check(match)
+                  pos = match.end()
+              check(pos == len(index) and not git("ls-files", "--others", "-z"))
+              return files
+
+          def authenticate():
+              files = inventory()
+              # Walk only expected directories, without following links.
+              children = {b"": set()}
+              for name in files:
+                  parent = b""
+                  for part in name.split(b"/"):
+                      children.setdefault(parent, set()).add(part)
+                      parent = os.path.join(parent, part)
+
+              remaining = 128 << 20
+              source = None
+
+              def visit(fd, parent):
+                  nonlocal remaining, source
+                  pending = children[parent].copy()
+                  with os.scandir(fd) as entries:
+                      for entry in entries:
+                          part = os.fsencode(entry.name)
+                          if not parent and part == b".git":
+                              check(entry.is_dir(follow_symlinks=False))
+                              continue
+                          pending.remove(part)
+                          name = os.path.join(parent, part)
+                          flags = os.O_NOFOLLOW | os.O_RDONLY
+                          if name in children:
+                              child = os.open(part, flags | os.O_DIRECTORY, dir_fd=fd)
+                              try:
+                                  visit(child, name)
+                              finally:
+                                  os.close(child)
+                              continue
+                          mode, oid = files[name]
+                          check(entry.is_file(follow_symlinks=False))
+                          with os.fdopen(os.open(part, flags | os.O_NONBLOCK, dir_fd=fd), "rb") as stream:
+                              info = os.fstat(stream.fileno())
+                              check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
+                              check(info.st_mode & 0o7111 == (0o111 if mode == b"100755" else 0))
+                              check(info.st_size <= min(16 << 20, remaining))
+                              data = stream.read(info.st_size + 1)
+                          check(len(data) == info.st_size)
+                          remaining -= len(data)
+                          blob = b"blob %d\0" % len(data) + data
+                          check(hashlib.sha1(blob).hexdigest().encode() == oid)
+                          if name == supervisor:
+                              source = data
+                  check(not pending)
+
+              fd = os.open(".", os.O_DIRECTORY)
+              try:
+                  visit(fd, b"")
+                  check(source is not None)
+                  return source
+              finally:
+                  os.close(fd)
+
+          signal.signal(signal.SIGALRM, timeout)
+          try:
+              source = authenticate()
+          except Exception:
+              os.write(3, b"rejected")
+              sys.exit(2)
+          signal.signal(signal.SIGALRM, signal.SIG_DFL)
+          module = types.ModuleType("verification")
+          module.__file__ = os.path.join(root, supervisor.decode())
+          sys.modules[module.__name__] = module
+          exec(compile(source, module.__file__, "exec"), module.__dict__)
+          status = module.main([], probe=True)
+          check(type(status) is int and 0 <= status <= 255)
+          os.write(3, f"complete {status}".encode())
+          sys.exit(status)
+          PY
+          ) 2>/dev/null || result=$?
+
+          if [[ "$record" == rejected && "$result" == 2 ]]; then
+            echo "BLOCKED - source authentication failed"
+            exit 2
+          fi
+          if [[ "$record" != "complete $result" ]]; then
+            echo "FAIL - abnormal probe termination"
+            exit "$((result == 0 ? 1 : result))"
+          fi
+
+          case "$result" in
+            0)
+              echo "PASS - capability probe completed"
+              ;;
+            1)
+              echo "FAIL - capability probe failed"
+              ;;
+            2)
+              echo "BLOCKED - capability requirements unmet"
+              ;;
+            *)
+              echo "FAIL - abnormal probe termination"
+              ;;
+          esac
+
+          exit "$result"
