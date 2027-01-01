@@ -23,7 +23,7 @@ environment, historical measurements or manual acceptance checks.
 | Snapshot, isolation, versions, Cargo metadata | yes | yes | yes |
 | Bash regression (159), release build, reference mount test, Bash recovery | yes | yes | yes |
 | Rust tests, rustfmt, Clippy, ShellCheck, shfmt | yes | yes | — |
-| Publication gate regression (54), runner self-tests (34) | yes | yes | — |
+| Publication gate regression (63), runner self-tests (34) | yes | yes | — |
 | C mock, negative controls (18), executable and PTY tests (67) | — | yes | yes |
 | Isolated editor launches (18), edge cases, differential (159) | — | yes | — |
 | Discovery scaling, latency, RSS and calibration | — | — | yes |

@@ -239,8 +239,8 @@ def campaign(profile):
     run("shellcheck", ["shellcheck", *scripts])
     run("shfmt", ["shfmt", "-i", "4", "-ci", "-d", *scripts])
     run("gate", ["python3", "-I", "-B", "tests/publication_gate_test.py"], 360,
-        validate=lambda _, err: require(b"Ran 54 tests in " in err and err.rstrip().endswith(b"\nOK"),
-                                        "expected 54 gate tests without skips"))
+        validate=lambda _, err: require(b"Ran 63 tests in " in err and err.rstrip().endswith(b"\nOK"),
+                                        "expected 63 gate tests without skips"))
     run("selftests", python+["tests/verification_test.py"],
         validate=lambda _, err: require(b"Ran 34 tests in " in err and err.rstrip().endswith(b"\nOK"),
                                         "expected 34 runner tests without skips"))
