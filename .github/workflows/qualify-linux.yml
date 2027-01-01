@@ -48,10 +48,13 @@ jobs:
           unset CDPATH BASH_ENV ENV
 
           result=0
-          # Only the bootstrap completion record goes to the shell.
+          # Bound the record and replace forbidden bytes before Bash can strip NUL or LF.
+          bound_record() {
+            head -c 32 | LC_ALL=C tr -c ' A-Za-z0-9-' '?'
+          }
           record=$(
             /usr/bin/env -i PATH="$PATH" HOME="$HOME" LC_ALL=C.UTF-8 \
-              /usr/bin/python3 -I -B -S - "$GITHUB_WORKSPACE" 3>&1 >/dev/null 2>&1 <<'PY'
+              /usr/bin/python3 -I -B -S - "$GITHUB_WORKSPACE" 3>&1 >/dev/null 2>&1 <<'PY' | bound_record
           import hashlib
           import os
           import re
@@ -195,9 +198,88 @@ jobs:
           module.__file__ = os.path.join(root, supervisor.decode())
           sys.modules[module.__name__] = module
           exec(compile(source, module.__file__, "exec"), module.__dict__)
-          status = module.main([], probe=True)
+
+          # Only A2's Python stdout is classified. Native descriptors stay private.
+          class Diagnostics:
+              def __init__(self):
+                  self.pending = ""
+                  self.lines = []
+                  self.invalid = False
+
+              def write(self, text):
+                  size = len(text)
+                  if not self.invalid:
+                      try:
+                          # A2 prints at most six short probe lines, including its
+                          # private evidence notice. Never copy or split a large write.
+                          if size > 1024 or not text.isascii():
+                              self.invalid = True
+                          else:
+                              self.consume(text)
+                      except (module.PreparationTimeout, TimeoutError):
+                          raise
+                      except Exception:
+                          self.invalid = True
+                  return size
+
+              def flush(self):
+                  pass
+
+              def consume(self, text):
+                  for char in text:
+                      if char == "\n" and len(self.lines) < 6:
+                          self.lines.append(self.pending)
+                          self.pending = ""
+                      elif " " <= char <= "~" and len(self.pending) < 160:
+                          self.pending += char
+                      else:
+                          self.invalid = True
+                          return
+
+              def identify(self):
+                  if self.invalid or self.pending or not self.lines:
+                      return "Q-D99"
+                  lines = self.lines
+                  if re.fullmatch(r"probe local evidence verification-output/probe-[a-z0-9_]{8}", lines[0]):
+                      lines = lines[1:]
+                  isolated = "BLOCKED isolated prerequisite failed, inspect campaign.log"
+                  messages = {
+                      ("BLOCKED run as an unprivileged user",): "Q-D04",
+                      ("BLOCKED unprivileged Linux x86_64 required",): "Q-D04",
+                      ("BLOCKED missing git",): "Q-D05",
+                      ("BLOCKED missing findmnt",): "Q-D06",
+                      ("BLOCKED missing bwrap",): "Q-D07",
+                      ("BLOCKED Bubblewrap cannot create unprivileged namespaces or mount system tools",): "Q-D08",
+                      ("BLOCKED unsafe stable toolchain directory",): "Q-D09",
+                      ("BLOCKED missing or unsafe stable cargo",): "Q-D10",
+                      ("BLOCKED missing or unsafe stable rustc",): "Q-D10",
+                      ("BLOCKED stable rustup or system Rust required",): "Q-D11",
+                      ("BLOCKED ext4 workspace or sticky ext4 /tmp required",): "Q-D12",
+                      ("BLOCKED namespace startup failed, inspect campaign.log",): "Q-D14",
+                      ("STAGE preflight START", "STAGE preflight BLOCKED", isolated): "Q-D15",
+                      ("STAGE preflight START", "STAGE preflight PASS",
+                       "STAGE versions START", "STAGE versions BLOCKED", isolated): "Q-D16",
+                  }
+                  return messages.get(tuple(lines), "Q-D99")
+
+          diagnostics = Diagnostics()
+          original = sys.stdout
+          try:
+              sys.stdout = diagnostics
+              status = module.main([], probe=True)
+          finally:
+              sys.stdout = original
           check(type(status) is int and 0 <= status <= 255)
-          os.write(3, f"complete {status}".encode())
+          completion = f"complete {status}"
+          if status == 2:
+              try:
+                  diagnostic = diagnostics.identify()
+                  check(type(diagnostic) is str and len(diagnostic) == 5
+                        and re.fullmatch(r"Q-D(0[4-9]|1[012456]|99)", diagnostic))
+              except Exception:
+                  diagnostic = "Q-D99"
+              completion += " " + diagnostic
+          os.write(3, completion.encode("ascii"))
           sys.exit(status)
           PY
           ) 2>/dev/null || result=$?
@@ -206,7 +288,11 @@ jobs:
             echo "BLOCKED - source authentication failed"
             exit 2
           fi
-          if [[ "$record" != "complete $result" ]]; then
+          if [[ "$result" == 2 && "$record" =~ ^complete\ 2\ (Q-D(0[4-9]|1[012456]|99))$ ]]; then
+            echo "BLOCKED - capability requirements unmet [${BASH_REMATCH[1]}]"
+            exit 2
+          fi
+          if [[ "$result" == 2 || "$record" != "complete $result" ]]; then
             echo "FAIL - abnormal probe termination"
             exit "$((result == 0 ? 1 : result))"
           fi
@@ -217,9 +303,6 @@ jobs:
               ;;
             1)
               echo "FAIL - capability probe failed"
-              ;;
-            2)
-              echo "BLOCKED - capability requirements unmet"
               ;;
             *)
               echo "FAIL - abnormal probe termination"
