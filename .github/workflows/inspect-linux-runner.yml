@@ -1,0 +1,295 @@
+name: Linux runner environment inspection
+
+"on":
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: projivator-linux-runner-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require reviewed execution context
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ||
+                "$GITHUB_REPOSITORY" != atimakes/projivator ||
+                "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'RESULT=INSPECTION_FAILED'
+            exit 2
+          fi
+
+      - name: Inspect runner environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH=/usr/bin:/bin LC_ALL=C
+          # Withhold the entire record until timeout confirms normal completion.
+          if ! report=$(
+            /usr/bin/timeout -k 5s 60s /usr/bin/python3 -I -B -S - 2>/dev/null <<'PY'
+          import os
+          import re
+          import select
+          import signal
+          import stat
+          import subprocess
+          import time
+
+          U = "UNKNOWN"
+          IDENT = r"[A-Za-z0-9._-]{1,32}"
+          VERSION = r"[0-9][A-Za-z0-9.+:~-]{0,95}"
+          PRESENT = "PRESENT|ABSENT|OTHER"
+          TOOLS = ("gcc", "meson", "ninja", "pkg-config", "python3", "make")
+          PACKAGES = ("bubblewrap", "gcc", "meson", "ninja-build", "pkg-config", "pkgconf",
+                      "python3", "make", "libc6", "libc6-dev", "libcap2", "libcap-dev",
+                      "libselinux1", "libselinux1-dev", "linux-libc-dev")
+          DIRS = ("usr", "usr/bin", "usr/lib", "usr/lib64", "bin", "lib", "lib64")
+          # Non-exhaustive file basenames and exact loaded labels only.
+          FILES = ("bwrap", "usr.bin.bwrap", "bubblewrap")
+          LABELS = {"bwrap", "bubblewrap", "/usr/bin/bwrap", "/bin/bwrap"}
+          OPTIONAL = {"IMAGE_OS", "IMAGE_VERSION", "AA_BWRAP_LOADED"}
+
+          def key(name):
+              return re.sub("[-./]", "_", name.upper())
+
+          SCHEMA = {
+              "IMAGE_OS": r"[A-Za-z0-9._-]{1,48}",
+              "IMAGE_VERSION": r"[A-Za-z0-9._+-]{1,64}",
+              "KERNEL_RELEASE": r"[A-Za-z0-9._+-]{1,96}",
+              "RUNNER_ARCH": IDENT, "OS_ID": IDENT, "OS_VERSION": IDENT,
+              "OS_CODENAME": IDENT, "MACHINE_ARCH": IDENT,
+              "LSM": r"(?=.{1,192}$)[a-z0-9_]{1,32}(?:,[a-z0-9_]{1,32}){0,15}",
+              "AA_ENABLED": "YES|NO",
+              "AA_CONFINEMENT": "UNCONFINED|ENFORCE|COMPLAIN|OTHER_CONFINED",
+              "AA_PROFILES_READABLE": "YES|NO", "USERNS_CLONE": "[01]",
+              "AA_USERNS_RESTRICT": "[01]", "MAX_USER_NAMESPACES": "[0-9]{1,20}",
+              "BWRAP_USR_BIN": PRESENT, "BWRAP_BIN": PRESENT,
+              **{"AA_FILE_" + key(f): PRESENT for f in FILES},
+              "AA_BWRAP_LOADED": "YES|NO", "AA_BWRAP_APPLICABILITY": "UNPROVEN",
+              **{"TOOL_" + key(t): PRESENT for t in TOOLS},
+              **{"PKG_" + key(p): VERSION + "|ABSENT" for p in PACKAGES},
+              "WORKSPACE_FS": IDENT, "TMP_FS": IDENT, "TMP_STICKY": "YES|NO",
+              **{"TYPE_" + key(d): "DIRECTORY|SYMLINK|OTHER|ABSENT" for d in DIRS},
+          }
+
+          def read(path, limit=4096):
+              try:
+                  with open(path, "rb", buffering=0) as stream:
+                      data = bytearray()
+                      while len(data) <= limit:
+                          chunk = stream.read(limit + 1 - len(data))
+                          if not chunk:
+                              return "" if b"\0" in data else data.decode("ascii")
+                          data.extend(chunk)
+              except (OSError, UnicodeError):
+                  pass
+              return ""
+
+          def unprivileged():
+              status = read("/proc/self/status")
+              return (os.uname().sysname == "Linux" and os.getuid() == os.geteuid() != 0
+                      and all(re.findall("^" + name + r":[ \t]*(.*)$", status, re.M)
+                              == ["0000000000000000"] for name in ("CapEff", "CapPrm")))
+
+          def terminate(*_):
+              # Unwind through query's cleanup on the outer deadline.
+              raise SystemExit(2)
+
+          signal.signal(signal.SIGTERM, terminate)
+
+          def query(*args):
+              # Both single-process utilities share the outer timeout's process group.
+              deadline = time.monotonic() + 3
+              try:
+                  child = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                           stderr=subprocess.STDOUT, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+              except OSError:
+                  return None, ""
+              with child.stdout as pipe:
+                  try:
+                      data = bytearray()
+                      while len(data) <= 4096:
+                          left = deadline - time.monotonic()
+                          if left <= 0 or not select.select([pipe], [], [], left)[0]:
+                              break
+                          chunk = os.read(pipe.fileno(), 4097 - len(data))
+                          if not chunk:
+                              code = child.wait(timeout=max(0, deadline - time.monotonic()))
+                              return code, data.decode("ascii")
+                          data.extend(chunk)
+                  except (OSError, UnicodeError, subprocess.TimeoutExpired):
+                      pass
+                  finally:
+                      if child.poll() is None:
+                          child.kill()
+                          child.wait(timeout=1)
+              return None, ""
+
+          def valid_version(value):
+              if not re.fullmatch(VERSION, value):
+                  return False
+              if ":" in value:
+                  epoch, value = value.split(":", 1)
+                  if not epoch.isdecimal() or int(epoch) > 2147483647:
+                      return False
+              if "-" in value:
+                  value, revision = value.rsplit("-", 1)
+                  if not re.fullmatch(r"[A-Za-z0-9.+~]+", revision):
+                      return False
+              # Require a digit-leading upstream even after an explicit epoch.
+              return bool(re.fullmatch(r"[0-9][A-Za-z0-9.+:~-]*", value))
+
+          def package(name):
+              code, data = query("/usr/bin/dpkg-query", "-W", "-f=${Status}\t${Version}\n", name)
+              if code == 1 and data == f"dpkg-query: no packages found matching {name}\n":
+                  return "ABSENT"
+              if code == 0:
+                  match = re.fullmatch(r"(?:install|hold|deinstall|purge|unknown) ok "
+                                       r"(installed|not-installed|config-files)\t(" + VERSION + r")?\n", data)
+                  if match:
+                      state, version = match.groups()
+                      if version and not valid_version(version):
+                          return U
+                      if state == "installed":
+                          return version or U
+                      return "ABSENT"
+              return U
+
+          def filesystem(path):
+              if path and os.path.isabs(path):
+                  code, data = query("/usr/bin/findmnt", "-n", "-o", "FSTYPE", "-T", path)
+                  if code == 0 and data.endswith("\n"):
+                      return data[:-1]
+              return U
+
+          def mode(path, follow=True):
+              try:
+                  return os.stat(path, follow_symlinks=follow).st_mode
+              except FileNotFoundError:
+                  return 0
+              except OSError:
+                  return None
+
+          def presence(path, executable=False):
+              bits = mode(path)
+              if bits is None:
+                  return U
+              if not bits:
+                  return "ABSENT"
+              if stat.S_ISREG(bits) and (not executable or os.access(path, os.X_OK)):
+                  return "PRESENT"
+              return "OTHER"
+
+          def confinement():
+              label = read("/proc/self/attr/apparmor/current").removesuffix("\n")
+              if label == "unconfined":
+                  return "UNCONFINED"
+              match = re.fullmatch(r"[ -~]+ \((enforce|complain|kill)\)", label)
+              if match:
+                  return {"enforce": "ENFORCE", "complain": "COMPLAIN", "kill": "OTHER_CONFINED"}[match[1]]
+              return U
+
+          def profiles():
+              data = read("/sys/kernel/security/apparmor/profiles", 262144)
+              if not data:
+                  return U, U
+              if not data.endswith("\n"):
+                  return "YES", U
+              found = False
+              for line in data[:-1].split("\n"):
+                  match = re.fullmatch(r"([ -~]+) \((enforce|complain|kill|unconfined)\)", line)
+                  if not match:
+                      return "YES", U
+                  found |= match[1] in LABELS
+              return "YES", "YES" if found else "NO"
+
+          def collect():
+              system = os.uname()
+              yield "IMAGE_OS", os.getenv("ImageOS")
+              yield "IMAGE_VERSION", os.getenv("ImageVersion")
+              yield "KERNEL_RELEASE", system.release
+              yield "RUNNER_ARCH", os.getenv("RUNNER_ARCH")
+              release = read("/etc/os-release", 16384).split("\n")
+              for field, name in (("OS_ID", "ID"), ("OS_VERSION", "VERSION_ID"),
+                                  ("OS_CODENAME", "VERSION_CODENAME")):
+                  values = [s[len(name)+1:] for s in release if s.startswith(name + "=")]
+                  value = values[0] if len(values) == 1 else ""
+                  if value.startswith('"') and value.endswith('"'):
+                      value = value[1:-1]
+                  yield field, value
+              yield "MACHINE_ARCH", system.machine
+              yield "LSM", read("/sys/kernel/security/lsm").removesuffix("\n")
+              enabled = read("/sys/module/apparmor/parameters/enabled").removesuffix("\n")
+              yield "AA_ENABLED", {"Y": "YES", "N": "NO"}.get(enabled)
+              yield "AA_CONFINEMENT", confinement()
+              readable, loaded = profiles()
+              yield "AA_PROFILES_READABLE", readable
+              yield "USERNS_CLONE", read("/proc/sys/kernel/unprivileged_userns_clone").removesuffix("\n")
+              yield "AA_USERNS_RESTRICT", read("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").removesuffix("\n")
+              yield "MAX_USER_NAMESPACES", read("/proc/sys/user/max_user_namespaces").removesuffix("\n")
+              yield "BWRAP_USR_BIN", presence("/usr/bin/bwrap", True)
+              yield "BWRAP_BIN", presence("/bin/bwrap", True)
+              for name in FILES:
+                  yield "AA_FILE_" + key(name), presence("/etc/apparmor.d/" + name)
+              yield "AA_BWRAP_LOADED", loaded
+              yield "AA_BWRAP_APPLICABILITY", "UNPROVEN"
+              for tool in TOOLS:
+                  first = presence("/usr/bin/" + tool, True)
+                  yield "TOOL_" + key(tool), presence("/bin/" + tool, True) if first == "ABSENT" else first
+              for name in PACKAGES:
+                  yield "PKG_" + key(name), package(name)
+              yield "WORKSPACE_FS", filesystem(os.getenv("GITHUB_WORKSPACE"))
+              yield "TMP_FS", filesystem("/tmp")
+              bits = mode("/tmp")
+              yield "TMP_STICKY", ("YES" if bits & stat.S_ISVTX else "NO") if bits and stat.S_ISDIR(bits) else U
+              for path in DIRS:
+                  bits = mode("/" + path, False)
+                  kind = U if bits is None else "ABSENT" if not bits else "OTHER"
+                  if bits and stat.S_ISDIR(bits):
+                      kind = "DIRECTORY"
+                  elif bits and stat.S_ISLNK(bits):
+                      kind = "SYMLINK"
+                  yield "TYPE_" + key(path), kind
+
+          def report(rows):
+              lines = ["SCHEMA=REI_1", "CONTEXT=VERIFIED", "UNPRIVILEGED=YES"]
+              missing = set()
+              for (field, pattern), (name, value) in zip(SCHEMA.items(), rows, strict=True):
+                  if name != field:
+                      raise ValueError
+                  if (not value or not re.fullmatch(pattern, value) or value == U
+                          or (field.startswith("PKG_") and value != "ABSENT" and not valid_version(value))):
+                      if field == "AA_BWRAP_APPLICABILITY":
+                          raise ValueError
+                      missing.add(field)
+                      value = U
+                  lines.append(field + "=" + value)
+              result = "PARTIAL" if missing - OPTIONAL else "COMPLETE"
+              lines.extend([f"UNKNOWN_COUNT={len(missing)}", "RESULT=INSPECTION_" + result, "END=REI_1"])
+              record = "\n".join(lines) + "\n"
+              if len(record.encode("ascii")) > 8192:
+                  raise ValueError
+              return record
+
+          if not unprivileged():
+              raise SystemExit(2)
+          record = report(collect())
+          print(len(record) - 1)
+          print(record, end="")
+          PY
+          ); then
+            echo 'RESULT=INSPECTION_FAILED'
+            exit 2
+          fi
+          size=${report%%$'\n'*}
+          report=${report#*$'\n'}
+          if [[ "$size" != "${#report}" || "$report" != SCHEMA=REI_1$'\n'*$'\nEND=REI_1' ]]; then
+            echo 'RESULT=INSPECTION_FAILED'
+            exit 2
+          fi
+          printf '%s\n' "$report"
